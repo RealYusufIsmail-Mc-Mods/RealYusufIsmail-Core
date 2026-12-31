@@ -3,19 +3,29 @@ package io.github.realyusufismail.yusufcoretest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 import io.github.realyusufismail.yusufcore.network.ClientPackets;
+import io.github.realyusufismail.yusufcore.network.PacketRegistration;
 import io.github.realyusufismail.yusufcore.network.Packets;
+import io.github.realyusufismail.yusufcore.player.ForgetPlayerPayload;
 import io.github.realyusufismail.yusufcore.player.PlayerDataType;
+import io.github.realyusufismail.yusufcore.player.SyncDataPayload;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Packet checks every loader runs. */
 public final class PacketChecks {
@@ -55,6 +65,38 @@ public final class PacketChecks {
         expect(helper, "Packets.toClient", () -> Packets.sendToPlayer(nobody, new YusufCoreTest.Ping(1)));
         expect(helper, "Packets.toClient", () -> Packets.sendToPlayer(nobody, new Late()));
         expect(helper, "Packets.toServer", () -> Packets.sendToServer(new YusufCoreTest.Pong("wrong way")));
+    }
+
+    /** Fails for a packet that has no example here, so none is left untested. */
+    public static void everyPacketCanBeReadBack(GameTestHelper helper) {
+        UUID player = UUID.randomUUID();
+        Map<ResourceLocation, CustomPacketPayload> examples = Stream.of(new YusufCoreTest.Ping(7),
+                        new YusufCoreTest.OtherPing("hello"), new YusufCoreTest.Pong("there"),
+                        new SyncDataPayload(player, YusufCoreTest.COINS.id(), new byte[] {1, 2, 3}),
+                        new ForgetPlayerPayload(player))
+                .collect(Collectors.toMap(example -> example.type().id(), Function.identity()));
+        List<PacketRegistration<?>> registered = Packets.registered();
+        helper.assertTrue(registered.stream().map(packet -> packet.type().id()).collect(Collectors.toSet())
+                .equals(examples.keySet()), "examples for " + examples.keySet() + " but registered " + registered);
+        registered.forEach(packet -> readBack(helper, packet, examples.get(packet.type().id())));
+    }
+
+    // Compares what is written, because a payload that holds an array never equals its copy.
+    @SuppressWarnings("unchecked")
+    private static <T extends CustomPacketPayload> void readBack(GameTestHelper helper, PacketRegistration<T> packet,
+            CustomPacketPayload example) {
+        RegistryFriendlyByteBuf sent = buffer(helper);
+        packet.codec().encode(sent, (T) example);
+        byte[] before = ByteBufUtil.getBytes(sent);
+        T received = packet.codec().decode(sent);
+        helper.assertTrue(sent.readableBytes() == 0, "bytes left over after reading " + example);
+        RegistryFriendlyByteBuf again = buffer(helper);
+        packet.codec().encode(again, received);
+        helper.assertTrue(Arrays.equals(before, ByteBufUtil.getBytes(again)), example + " was read as " + received);
+    }
+
+    private static RegistryFriendlyByteBuf buffer(GameTestHelper helper) {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
     }
 
     /** Both mods' serverbound packets arrive through the loader, with the sender. */
