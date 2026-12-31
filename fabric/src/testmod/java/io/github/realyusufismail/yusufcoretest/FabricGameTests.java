@@ -50,6 +50,12 @@ public class FabricGameTests implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY)
+    public void everyPacketCanBeReadBack(GameTestHelper helper) {
+        PacketChecks.everyPacketCanBeReadBack(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public void registeringTwiceOrLateThrows(GameTestHelper helper) {
         PacketChecks.registeringTwiceOrLateThrows(helper);
         helper.succeed();

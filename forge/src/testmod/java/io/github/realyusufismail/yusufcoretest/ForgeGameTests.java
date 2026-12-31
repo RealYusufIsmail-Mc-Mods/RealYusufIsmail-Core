@@ -78,6 +78,12 @@ public class ForgeGameTests {
     }
 
     @GameTest(template = EMPTY)
+    public static void everyPacketCanBeReadBack(GameTestHelper helper) {
+        PacketChecks.everyPacketCanBeReadBack(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
     public static void registeringTwiceOrLateThrows(GameTestHelper helper) {
         PacketChecks.registeringTwiceOrLateThrows(helper);
         helper.succeed();
