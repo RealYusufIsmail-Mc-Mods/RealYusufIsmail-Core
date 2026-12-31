@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'com.vanniktech.maven.publish'
 }
 
 version = mod_version
@@ -79,4 +80,48 @@ tasks.withType(ProcessResources).configureEach {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// Nothing here releases anything: an upload stays a draft until it is released on the Central Portal.
+mavenPublishing {
+    publishToMavenCentral(false)
+    // Without a key, publishToMavenLocal must still work.
+    if (providers.gradleProperty('signingInMemoryKey').present || providers.gradleProperty('signing.keyId').present) {
+        signAllPublications()
+    }
+    coordinates(mod_group_id, base.archivesName.get(), mod_version)
+
+    pom {
+        name = "${mod_name} (${project.name})"
+        description = mod_description
+        url = mod_display_url
+        licenses {
+            license {
+                name = mod_license
+                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+            }
+        }
+        developers {
+            developer {
+                id = mod_authors
+                name = mod_authors
+                url = "https://github.com/${mod_authors}"
+            }
+        }
+        scm {
+            url = mod_display_url
+            connection = "scm:git:${mod_display_url}.git"
+            developerConnection = "scm:git:${mod_display_url}.git"
+        }
+        issueManagement {
+            system = 'GitHub'
+            url = mod_issue_tracker_url
+        }
+    }
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    // Not every public member has a comment. Broken comments still fail the build.
+    options.addBooleanOption('Xdoclint:all,-missing', true)
 }

@@ -49,14 +49,18 @@ repositories {
     maven fg.forgeMaven
 }
 
-dependencies {
-    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
-    testmodImplementation sourceSets.main.output
+// Not implementation: the published core must not bring Forge into another mod's build.
+configurations {
+    forge
+    compileClasspath.extendsFrom(forge)
+    runtimeClasspath.extendsFrom(forge)
+    testmodImplementation.extendsFrom(forge, implementation)
+    testmodCompileOnly.extendsFrom(compileOnly)
 }
 
-configurations {
-    testmodImplementation.extendsFrom(implementation)
-    testmodCompileOnly.extendsFrom(compileOnly)
+dependencies {
+    forge minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+    testmodImplementation sourceSets.main.output
 }
 
 // ForgeGradle gives a run only its source set's classpath. Add the test mod's to the main runs.
