@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+
+apply from: rootProject.file('shared.gradle')
+sourceSets.main.resources.srcDirs = ['resources']
+
+neoForge {
+    version = neo_version
+}
+
+dependencies {
+    implementation "${core}:${coreVersion}"
+    jarJar "${core}:${coreVersion}"
+}

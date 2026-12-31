@@ -1,0 +1,14 @@
+modLoader = "javafml"
+loaderVersion = "[52,)"
+license = "Apache-2.0"
+
+[[mods]]
+modId = "@mod@"
+version = "1.0.0"
+
+[[dependencies.@mod@]]
+modId = "yusufcore"
+mandatory = true
+versionRange = "[1.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
