@@ -1,9 +1,12 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
+
 import java.util.List;
 import java.util.function.Consumer;
 
 // where each light's field sits in the 3D texture: x along u, z along v and y along w
+@ApiStatus.Internal
 public final class LightAtlas {
     public static final int ACROSS = 4;
     public static final int SLOT = 2 * LightEngine.MAX_RADIUS + 2;

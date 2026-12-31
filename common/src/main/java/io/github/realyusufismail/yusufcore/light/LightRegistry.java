@@ -1,9 +1,11 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -20,6 +22,7 @@ import java.util.function.Predicate;
  *
  * @param <F> what a source is given each frame
  */
+@ApiStatus.Internal
 public final class LightRegistry<F> {
     private final Set<ResourceLocation> ids = ConcurrentHashMap.newKeySet();
     private final List<Source<F>> sources = new CopyOnWriteArrayList<>();
@@ -53,7 +56,8 @@ public final class LightRegistry<F> {
     }
 
     /**
-     * Adds a light for each entity a rule matches and that has none yet, going over the entities once.
+     * Adds a light for each entity a rule matches and that has none yet, going over the entities once. Call it
+     * every frame: a rule's light goes out once its entity is not among those which matched.
      *
      * @param find   the entity with an id, or null
      * @param middle where an entity's light is
@@ -63,15 +67,18 @@ public final class LightRegistry<F> {
         if (rules.isEmpty()) {
             return;
         }
+        rules.forEach(rule -> rule.matched.clear());
         for (Entity entity : entities) {
             for (Rule rule : rules) {
-                LightKey key = new LightKey(rule.id, entity.getId());
-                if (!lights.contains(key) && matches(rule, entity)) {
-                    int id = entity.getId();
-                    lights.put(key, rule.style, new EntityGlow(() -> {
-                        Entity found = find.apply(id);
-                        return found != null && matches(rule, found) ? found : null;
-                    }, middle));
+                if (!matches(rule, entity)) {
+                    continue;
+                }
+                int id = entity.getId();
+                rule.matched.add(id);
+                LightKey key = new LightKey(rule.id, id);
+                if (!lights.contains(key)) {
+                    lights.put(key, rule.style, new EntityGlow(
+                            () -> !rule.failed && rule.matched.contains(id) ? find.apply(id) : null, middle));
                 }
             }
         }
@@ -104,6 +111,8 @@ public final class LightRegistry<F> {
         private final ResourceLocation id;
         private final Predicate<? super Entity> matches;
         private final LightStyle style;
+        // the entities which matched this frame, so that their glows don't ask again
+        private final Set<Integer> matched = new HashSet<>();
         private boolean failed;
 
         private Rule(ResourceLocation id, Predicate<? super Entity> matches, LightStyle style) {

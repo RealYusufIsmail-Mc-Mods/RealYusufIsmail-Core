@@ -6,6 +6,9 @@ import io.github.realyusufismail.yusufcore.light.LightAtlas;
 import io.github.realyusufismail.yusufcore.light.LightColour;
 import io.github.realyusufismail.yusufcore.light.LightEngine;
 import io.github.realyusufismail.yusufcore.light.LightKey;
+import io.github.realyusufismail.yusufcore.light.LightSpot;
+import io.github.realyusufismail.yusufcore.light.LightGlow;
+import io.github.realyusufismail.yusufcore.light.LightFailures;
 import io.github.realyusufismail.yusufcore.light.LightMode;
 import io.github.realyusufismail.yusufcore.light.LightRegistry;
 import io.github.realyusufismail.yusufcore.light.LightSource;
@@ -43,13 +46,15 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongConsumer;
 import java.util.function.LongPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /** The light checks every loader runs, with two made up mods' lights where it matters. */
 public final class LightChecks {
-    private static final LightStyle LAMP = new LightStyle(14, 14, 0xFFF2E0, 300, 400, true);
-    private static final LightStyle SPARK = new LightStyle(6, 10, 0xFF1E2E, 0, 150, false);
+    private static final LightStyle LAMP = LightStyle.of(0xFFF2E0).fade(300, 400).flickering();
+    private static final LightStyle SPARK = LightStyle.of(0xFF1E2E).radius(6).strength(10).fade(0, 150);
     private static final ResourceLocation FIRST = YusufCoreTest.id("light");
     private static final ResourceLocation SECOND = YusufCoreTest.secondId("light");
 
@@ -337,9 +342,9 @@ public final class LightChecks {
         MadeUpSpace space = new MadeUpSpace(pos -> false);
         space.sealedBelow = 0;
         LightEngine above = new LightEngine(space);
-        LightSource source = new LightSource(8, 15, 0xFFFFFF, 0, 0);
-        source.move(0.5, -1.5, 0.5, 0.5, 1.5, 0.5);
-        above.start(source);
+        LightSource light = new LightSource(8, 15, 0xFFFFFF, 0, 0);
+        light.move(0.5, -1.5, 0.5, 0.5, 1.5, 0.5);
+        above.start(light);
         above.update(0);
         helper.assertTrue(above.level(0, 0, 0) > 0 && above.level(0, -1, 0) == 0,
                 "The light went through a closed face");
@@ -711,7 +716,7 @@ public final class LightChecks {
         LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
         MovingLights lights = new MovingLights();
         AtomicInteger calls = new AtomicInteger();
-        MovingLights.Glow broken = still(new Vec3(40.5, 0.5, 0.5), now -> {
+        LightGlow broken = still(new Vec3(40.5, 0.5, 0.5), now -> {
             if (now < 500) {
                 calls.set(0);
                 return true;
@@ -771,39 +776,283 @@ public final class LightChecks {
         ServerLevel level = helper.getLevel();
         LightRegistry<ResourceLocation> registry = new LightRegistry<>();
         AtomicBoolean glowing = new AtomicBoolean(true);
+        AtomicInteger asked = new AtomicInteger();
         AtomicInteger thrown = new AtomicInteger();
         registry.forEntities(FIRST, entity -> {
             thrown.incrementAndGet();
             throw new IllegalStateException("the test rule was asked to throw");
         }, LAMP);
-        registry.forEntities(SECOND, entity -> entity.getType() == EntityType.PIG && glowing.get(), LAMP);
+        registry.forEntities(SECOND, entity -> {
+            asked.incrementAndGet();
+            return entity.getType() == EntityType.PIG && glowing.get();
+        }, LAMP);
         LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
         MovingLights lights = new MovingLights();
+        Vec3 camera = pig.position();
+        // what the client does each frame
+        LongConsumer frame = now -> {
+            registry.light(List.of(pig, cow), lights, level::getEntity, Entity::position);
+            frames(lights, engine, camera, now);
+        };
 
-        Runnable light = () -> registry.light(List.of(pig, cow), lights, level::getEntity, Entity::position);
-        light.run();
-        light.run();
-        frames(lights, engine, pig.position(), 0, 400);
-
+        frame.accept(0);
+        asked.set(0);
+        frame.accept(400);
+        helper.assertValueEqual(asked.get(), 2, "times a rule was asked in a frame with two entities");
         helper.assertValueEqual(thrown.get(), 1, "calls to a rule that threw");
         helper.assertValueEqual(lights.size(), 1, "lights for one pig and one cow");
         helper.assertTrue(lights.contains(new LightKey(SECOND, pig.getId())), "The pig has no light");
-        BlockPos at = pig.blockPosition();
-        helper.assertTrue(engine.blockLevel(at.getX(), at.getY(), at.getZ()) > 0, "The pig is dark");
+        BlockPos start = pig.blockPosition();
+        helper.assertTrue(lit(engine, start), "The pig is dark");
+
+        pig.setPos(pig.getX() + 40, pig.getY(), pig.getZ());
+        frame.accept(500);
+        frame.accept(900);
+        helper.assertTrue(lit(engine, pig.blockPosition()), "The light did not follow the pig");
+        helper.assertFalse(lit(engine, start), "The light stayed where the pig was");
 
         glowing.set(false);
-        frames(lights, engine, pig.position(), 500, 1000, 2000);
+        frame.accept(1000);
+        frame.accept(2000);
+        frame.accept(3000);
         helper.assertValueEqual(lights.size(), 0, "lights once the pig stopped matching");
 
         glowing.set(true);
-        light.run();
+        frame.accept(3100);
+        frame.accept(3500);
+        helper.assertTrue(lit(engine, pig.blockPosition()), "The light did not come back");
         pig.discard();
-        frames(lights, engine, pig.position(), 2100, 3000, 4000);
+        for (long now : new long[]{3600, 4600, 5600}) {
+            registry.light(List.of(cow), lights, level::getEntity, Entity::position);
+            frames(lights, engine, camera, now);
+        }
         helper.assertValueEqual(lights.size(), 0, "lights once the pig was gone");
     }
 
+    public static void brokenLightCodeIsLoggedOnceAnOwner(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        ResourceLocation owner = YusufCoreTest.id("logged_once");
+        int before = LightFailures.logged();
+        lights.put(new LightKey(owner, 1), LAMP, still(Vec3.ZERO, now -> {
+            throw new NoSuchMethodError("a mod built against another version");
+        }));
+        lights.put(new LightKey(owner, 2), LAMP, still(Vec3.ZERO, now -> {
+            throw new IllegalStateException("the test glow was asked to throw");
+        }));
+        frames(lights, engine, Vec3.ZERO, 0, 100);
+
+        helper.assertValueEqual(lights.size(), 0, "broken lights left");
+        helper.assertValueEqual(LightFailures.logged() - before, 1, "failures logged for one owner");
+
+        LightRegistry<ResourceLocation> registry = new LightRegistry<>();
+        registry.eachFrame(YusufCoreTest.id("linkage"), id -> {
+            throw new NoSuchFieldError("a mod built against another version");
+        });
+        registry.run(id -> id);
+        registry.run(id -> id);
+        helper.assertValueEqual(LightFailures.logged() - before, 2, "failures logged with a second owner");
+    }
+
+    public static void aKeyThatChangesDoesNotBreakTheFrame(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        List<String> key = new ArrayList<>(List.of("first"));
+        lights.put(new LightKey(FIRST, key), LAMP, still(Vec3.ZERO, now -> now < 500));
+        frames(lights, engine, Vec3.ZERO, 0, 400);
+        key.add("changed");
+        frames(lights, engine, Vec3.ZERO, 450);
+        helper.assertTrue(engine.blockLevel(0, 0, 0) > 0, "A light with a changed key went out");
+
+        frames(lights, engine, Vec3.ZERO, 500, 900, 1400, 1900);
+        helper.assertValueEqual(lights.size(), 0, "lights left after it stopped shining");
+        helper.assertValueEqual(engine.sources(), 0, "sources left after it stopped shining");
+    }
+
+    public static void aGlowCanClearAndAddLights(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        // every one clears, so whichever is asked first, the loop still holds others which are gone
+        for (int i = 0; i < 4; i++) {
+            lights.put(i, LAMP, still(new Vec3(i * 40, 0, 0), now -> {
+                if (now == 500) {
+                    lights.clear();
+                    lights.put("new", LAMP, still(Vec3.ZERO, any -> true));
+                }
+                return true;
+            }));
+        }
+        frames(lights, engine, Vec3.ZERO, 0, 400, 500);
+        helper.assertValueEqual(lights.size(), 1, "lights after one cleared them all");
+        frames(lights, engine, Vec3.ZERO, 600, 1000);
+        helper.assertValueEqual(engine.sources(), 1, "sources after one cleared them all");
+        helper.assertTrue(engine.blockLevel(0, 0, 0) > 0, "The light added during the frame is dark");
+    }
+
+    public static void puttingTheSameLightEveryFrameKeepsIt(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        for (long now = 0; now <= 400; now += 50) {
+            lights.put("lamp", LightStyle.of(0xFFF2E0).fade(300, 400).flickering(),
+                    still(new Vec3(0.5, 0.5, 0.5), any -> true));
+            frames(lights, engine, Vec3.ZERO, now);
+        }
+        helper.assertValueEqual(engine.level(0, 0, 0), 14f, "strength of a light put every frame");
+        helper.assertValueEqual(engine.floods(), 1, "floods of a light put every frame");
+
+        lights.put("lamp", SPARK, still(new Vec3(0.5, 0.5, 0.5), any -> true));
+        frames(lights, engine, Vec3.ZERO, 450);
+        helper.assertValueEqual(engine.level(0, 0, 0), 10f, "strength after the style changed");
+        helper.assertValueEqual(engine.sources(), 1, "sources after the style changed");
+    }
+
+    public static void onlyDrawnLightsHoldASource(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        for (int i = 0; i < 300; i++) {
+            lights.put(i, LAMP, still(new Vec3(i * 40 + 0.5, 0.5, 0.5), now -> true));
+        }
+        for (int i = 0; i < 3; i++) {
+            frames(lights, engine, new Vec3(i * 100 * 40, 0, 0), i * 1000, i * 1000 + 400);
+            helper.assertValueEqual(lights.sources(), MovingLights.MAX_LIGHTS, "sources held for 300 lights");
+            helper.assertValueEqual(engine.sources(), MovingLights.MAX_LIGHTS, "sources in the engine");
+        }
+    }
+
+    public static void rebuildingKeepsTheLights(GameTestHelper helper) {
+        MadeUpSpace space = new MadeUpSpace(pos -> false);
+        LightEngine engine = new LightEngine(space);
+        MovingLights lights = new MovingLights();
+        lights.put("lamp", LAMP, still(new Vec3(0.5, 0.5, 0.5), now -> true));
+        frames(lights, engine, Vec3.ZERO, 0, 400);
+
+        space.closed = pos -> pos.getX() == 3;
+        engine.rebuild();
+        frames(lights, engine, Vec3.ZERO, 500);
+        helper.assertValueEqual(engine.level(0, 0, 0), 14f, "strength after a rebuild, with no new fade in");
+        helper.assertValueEqual(engine.blockLevel(5, 0, 0), 0, "light through the new wall");
+        helper.assertValueEqual(lights.size(), 1, "lights after a rebuild");
+    }
+
+    public static void aRemovedLightFadesOut(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        LightGlow glow = still(new Vec3(0.5, 0.5, 0.5), now -> true);
+        lights.put("lamp", LAMP, glow);
+        lights.remove("nothing");
+        frames(lights, engine, Vec3.ZERO, 0, 400);
+        lights.remove("lamp");
+        frames(lights, engine, Vec3.ZERO, 500, 700);
+        helper.assertValueEqual(engine.level(0, 0, 0), 7f, "strength half way out");
+        frames(lights, engine, Vec3.ZERO, 900, 1400);
+        helper.assertFalse(lights.contains("lamp"), "The removed light was kept");
+        helper.assertValueEqual(engine.sources(), 0, "sources after removing");
+    }
+
+    public static void lightsWaitWhileNothingIsDrawn(GameTestHelper helper) {
+        LightEngine engine = new LightEngine(new MadeUpSpace(pos -> false));
+        MovingLights lights = new MovingLights();
+        lights.put("stays", LAMP, still(new Vec3(0.5, 0.5, 0.5), now -> true));
+        lights.put("ends", LAMP, still(new Vec3(40.5, 0.5, 0.5), now -> now < 500));
+        frames(lights, engine, Vec3.ZERO, 0, 400);
+        engine.clear();
+        lights.rest(450);
+        lights.put("put while off", LAMP, still(new Vec3(80.5, 0.5, 0.5), now -> true));
+        for (long now : new long[]{600, 1100, 1600}) {
+            lights.rest(now);
+        }
+
+        helper.assertValueEqual(lights.size(), 2, "lights kept while nothing is drawn");
+        helper.assertValueEqual(lights.sources(), 0, "sources while nothing is drawn");
+        frames(lights, engine, Vec3.ZERO, 1700, 2100);
+        helper.assertTrue(engine.blockLevel(0, 0, 0) > 0 && engine.blockLevel(80, 0, 0) > 0, "A light did not come back");
+        helper.assertValueEqual(engine.blockLevel(40, 0, 0), 0, "light of the one that ended");
+    }
+
+    public static void aLightStyleIsCheckedAndCompared(GameTestHelper helper) {
+        LightStyle style = LightStyle.of(0xFF8A2A).radius(10).strength(13).fade(200, 600).flickering();
+        helper.assertTrue(style.equals(LightStyle.of(0).colour(0xFF8A2A).flickering().fade(200, 600).strength(13)
+                .radius(10)) && style.hashCode() == style.radius(10).hashCode(), "Equal styles differ");
+        helper.assertFalse(style.equals(style.strength(12)), "Different styles are equal");
+        List<Runnable> wrong = List.of(() -> style.radius(0), () -> style.radius(15), () -> style.strength(0),
+                () -> style.strength(16), () -> style.colour(-1), () -> style.colour(0x1000000),
+                () -> style.fade(-1, 0), () -> style.fade(0, -1));
+        for (Runnable change : wrong) {
+            try {
+                change.run();
+                helper.fail("A value out of range was taken");
+            } catch (IllegalArgumentException expected) {
+            }
+        }
+    }
+
+    public static void aSettingsFileThatCannotBeReadIsLeftAlone(GameTestHelper helper) {
+        try {
+            Path folder = Files.createTempDirectory("yusufcore");
+            Path file = folder.resolve("yusufcore-client.properties");
+            String broken = "movingLight=\\uZZZZ";
+            Files.writeString(file, broken);
+
+            helper.assertTrue(LightMode.saveIfAbsent(file, LightMode.OFF), "Nothing was imported");
+            LightMode.save(file, LightMode.FAST);
+            ClientSettings.save(file, "other", "value");
+
+            helper.assertValueEqual(Files.readString(file), broken, "the file that could not be read");
+            helper.assertValueEqual(LightMode.load(file), LightMode.FAST, "mode kept in memory");
+            helper.assertValueEqual(ClientSettings.get(file, "other"), Optional.of("value"), "key kept in memory");
+            Files.delete(file);
+            Files.delete(folder);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static void anImportedModeNeverReplacesAChosenOne(GameTestHelper helper) {
+        try {
+            Path folder = Files.createTempDirectory("yusufcore");
+            Path file = folder.resolve("yusufcore-client.properties");
+            helper.assertTrue(LightMode.saveIfAbsent(file, LightMode.OFF), "Nothing was imported");
+            helper.assertFalse(LightMode.saveIfAbsent(file, LightMode.FAST), "A second import was taken");
+            helper.assertValueEqual(LightMode.load(file), LightMode.OFF, "mode after two imports");
+            Files.delete(file);
+            Files.delete(folder);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static void twoThreadsSavingSettingsKeepBoth(GameTestHelper helper) {
+        try {
+            Path folder = Files.createTempDirectory("yusufcore");
+            Path file = folder.resolve("yusufcore-client.properties");
+            List<Thread> threads = new ArrayList<>();
+            for (String key : List.of("first", "second")) {
+                threads.add(new Thread(() -> {
+                    for (int i = 0; i < 100; i++) {
+                        ClientSettings.save(file, key + i, "value");
+                    }
+                }));
+            }
+            threads.forEach(Thread::start);
+            for (Thread thread : threads) {
+                thread.join(10_000);
+            }
+
+            helper.assertValueEqual(ClientSettings.load(file).size(), 200, "keys saved by two threads");
+            try (Stream<Path> left = Files.list(folder)) {
+                helper.assertValueEqual(left.toList(), List.of(file), "files in the folder");
+            }
+            Files.delete(file);
+            Files.delete(folder);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public static void aTimedGlowEndsOnTime(GameTestHelper helper) {
-        AtomicReference<MovingLights.Spot> at = new AtomicReference<>(new MovingLights.Spot(Vec3.ZERO, Vec3.ZERO));
+        AtomicReference<LightSpot> at = new AtomicReference<>(new LightSpot(Vec3.ZERO, Vec3.ZERO));
         TimedGlow glow = new TimedGlow(at::get, 100);
 
         helper.assertTrue(glow.shines(99) && !glow.shines(100), "The glow did not end on time");
@@ -845,6 +1094,10 @@ public final class LightChecks {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static boolean lit(LightEngine engine, BlockPos pos) {
+        return engine.blockLevel(pos.getX(), pos.getY(), pos.getZ()) > 0;
     }
 
     private static LightSource lamp(LightEngine engine, double x, double y, double z, float radius, int strength) {
@@ -912,16 +1165,16 @@ public final class LightChecks {
         }
     }
 
-    private static MovingLights.Glow still(Vec3 position, LongPredicate shines) {
-        return new MovingLights.Glow() {
+    private static LightGlow still(Vec3 position, LongPredicate shines) {
+        return new LightGlow() {
             @Override
             public boolean shines(long now) {
                 return shines.test(now);
             }
 
             @Override
-            public MovingLights.Spot spot(long now) {
-                return new MovingLights.Spot(position, position);
+            public LightSpot spot(long now) {
+                return new LightSpot(position, position);
             }
         };
     }

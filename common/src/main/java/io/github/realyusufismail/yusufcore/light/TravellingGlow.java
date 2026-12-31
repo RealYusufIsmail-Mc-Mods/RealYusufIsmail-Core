@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 /**
  * A light that flies in a straight line and goes out when it arrives, for something with no entity to follow.
  */
-public final class TravellingGlow implements MovingLights.Glow {
+public final class TravellingGlow implements LightGlow {
     private static final int SHORTEST_MILLIS = 100;
 
     private final Supplier<Vec3> from;
@@ -39,10 +39,10 @@ public final class TravellingGlow implements MovingLights.Glow {
     }
 
     @Override
-    public MovingLights.Spot spot(long now) {
+    public LightSpot spot(long now) {
         double length = start().distanceTo(end);
         double along = length == 0 ? 1 : Math.min(1, (now - firedAt) * blocksPerMilli / length);
-        return new MovingLights.Spot(start().lerp(end, along), anchor);
+        return new LightSpot(start().lerp(end, along), anchor);
     }
 
     private Vec3 start() {

@@ -1,7 +1,7 @@
 package io.github.realyusufismail.yusufcore.client.light;
 
+import io.github.realyusufismail.yusufcore.light.LightGlow;
 import io.github.realyusufismail.yusufcore.light.LightStyle;
-import io.github.realyusufismail.yusufcore.light.MovingLights;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +22,11 @@ public record LightFrame(ResourceLocation owner, ClientLevel level, Camera camer
         return ClientLights.contains(owner, key);
     }
 
-    public void put(Object key, LightStyle style, MovingLights.Glow glow) {
+    public void put(Object key, LightStyle style, LightGlow glow) {
         ClientLights.put(owner, key, style, glow);
+    }
+
+    public void remove(Object key) {
+        ClientLights.remove(owner, key);
     }
 }

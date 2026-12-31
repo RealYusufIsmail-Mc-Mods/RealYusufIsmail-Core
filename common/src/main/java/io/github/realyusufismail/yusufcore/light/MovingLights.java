@@ -1,7 +1,7 @@
 package io.github.realyusufismail.yusufcore.light;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,9 +13,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Every mod's lights, of which the nearest {@value #MAX_LIGHTS} to the camera are drawn. Keys are usually
- * {@link LightKey}s. A light whose {@link Glow} throws is dropped, and its key is ignored until {@link #clear()}.
+ * Every mod's lights, of which the nearest {@value #MAX_LIGHTS} to the camera are drawn. Only those hold a
+ * {@link LightSource}, which is large. Keys are usually {@link LightKey}s. A light whose {@link LightGlow}
+ * throws is dropped, and its key is ignored until {@link #clear()}.
  */
+@ApiStatus.Internal
 public final class MovingLights {
     public static final int MAX_LIGHTS = 16;
 
@@ -30,19 +32,41 @@ public final class MovingLights {
         return lights.size();
     }
 
-    public void put(Object key, LightStyle style, Glow glow) {
+    /** How many lights hold a source. */
+    public int sources() {
+        return (int) lights.values().stream().filter(light -> light.source != null).count();
+    }
+
+    /** A light with the same key and an equal style carries on with the new glow. */
+    public void put(Object key, LightStyle style, LightGlow glow) {
         Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(style, "style");
         Objects.requireNonNull(glow, "glow");
         if (failed.contains(key)) {
             return;
         }
+        Light light = lights.get(key);
+        if (light != null && light.style.equals(style)) {
+            light.glow = glow;
+            light.removed = false;
+            return;
+        }
         Light replaced = lights.put(key, new Light(key, style, glow));
         if (replaced != null) {
-            replaced.source.drop();
+            replaced.end();
+        }
+    }
+
+    /** Fades the light out, as if its glow had stopped shining. */
+    public void remove(Object key) {
+        Light light = lights.get(key);
+        if (light != null) {
+            light.removed = true;
         }
     }
 
     public void clear() {
+        lights.values().forEach(Light::end);
         lights.clear();
         failed.clear();
     }
@@ -51,47 +75,15 @@ public final class MovingLights {
         if (lights.isEmpty()) {
             return;
         }
-        List<Light> wanted = new ArrayList<>();
-        // a copy, so that a glow which adds or drops lights can't break the loop
-        for (Object key : List.copyOf(lights.keySet())) {
-            Light light = lights.get(key);
-            boolean shines;
-            try {
-                shines = light.glow.shines(now);
-                Spot spot = light.glow.spot(now);
-                if (spot != null) {
-                    light.spot = blockCentres ? spot.centred() : spot;
-                }
-            } catch (Exception | LinkageError | AssertionError e) {
-                light.source.drop();
-                lights.remove(key);
-                failed.add(key);
-                LightFailures.report(key instanceof LightKey named ? named.owner() : key, e);
-                continue;
-            }
-            if (shines) {
-                light.stopped = false;
-            } else if (!light.stopped) {
-                light.stopped = true;
-                light.stoppedAt = now;
-            } else if (now - light.stoppedAt > 2L * light.fadeOutMillis) {
-                light.source.drop();
-                lights.remove(key);
-                continue;
-            }
-            if (light.spot != null && (shines || light.inEngine)) {
-                wanted.add(light);
-            }
-        }
-        wanted.removeIf(light -> lights.get(light.key) != light);
+        List<Light> wanted = ask(now, blockCentres);
         wanted.sort(Comparator.comparingDouble(light -> light.spot.light().distanceToSqr(camera)));
-        for (int i = 0; i < wanted.size(); i++) {
-            Light light = wanted.get(i);
-            if (i >= MAX_LIGHTS) {
-                light.source.drop();
-                light.inEngine = false;
-                light.on = false;
-                continue;
+        // those leaving first, so there are never more sources than are drawn
+        for (int i = MAX_LIGHTS; i < wanted.size(); i++) {
+            wanted.get(i).drop();
+        }
+        for (Light light : wanted.subList(0, Math.min(MAX_LIGHTS, wanted.size()))) {
+            if (light.source == null) {
+                light.source = light.style.source();
             }
             Vec3 position = light.spot.light();
             Vec3 anchor = light.spot.anchor();
@@ -100,7 +92,6 @@ public final class MovingLights {
                 if (!light.on) {
                     engine.start(light.source);
                     light.on = true;
-                    light.inEngine = true;
                 }
             } else if (light.on) {
                 light.source.stop();
@@ -109,46 +100,87 @@ public final class MovingLights {
         }
     }
 
-    /** Where a light is and how long it lasts, asked once a frame. */
-    public interface Glow {
-        /** False starts the light's fade out. */
-        boolean shines(long now);
-
-        // null leaves the light where it was
-        Spot spot(long now);
+    /** A frame with nothing drawn: lights which finish are still forgotten and none holds a source. */
+    public void rest(long now) {
+        if (!lights.isEmpty()) {
+            ask(now, false);
+            lights.values().forEach(Light::drop);
+        }
     }
 
-    /**
-     * @param light  where the light is
-     * @param anchor a point in open air near it, so a light inside a wall lights the near side only
-     */
-    public record Spot(Vec3 light, Vec3 anchor) {
-        public Spot {
-            Objects.requireNonNull(light, "light");
-            Objects.requireNonNull(anchor, "anchor");
+    // asks every glow, forgets the lights which are over and returns those which could be drawn
+    private List<Light> ask(long now, boolean blockCentres) {
+        List<Light> wanted = new ArrayList<>();
+        // a glow may add, replace or clear lights, so this goes over a copy and never looks a key up again
+        for (Light light : new ArrayList<>(lights.values())) {
+            if (light.gone) {
+                continue;
+            }
+            boolean shines;
+            LightSpot spot;
+            try {
+                shines = !light.removed && light.glow.shines(now);
+                spot = light.glow.spot(now);
+            } catch (Exception | LinkageError | AssertionError e) {
+                light.end();
+                failed.add(light.key);
+                LightFailures.report(light.key instanceof LightKey named ? named.owner() : light.key, e);
+                continue;
+            }
+            if (light.gone) {
+                continue;
+            }
+            if (spot != null) {
+                light.spot = blockCentres ? spot.centred() : spot;
+            }
+            if (shines) {
+                light.stopped = false;
+            } else if (!light.stopped) {
+                light.stopped = true;
+                light.stoppedAt = now;
+            } else if (now - light.stoppedAt > 2L * light.style.fadeOutMillis()) {
+                light.end();
+                continue;
+            }
+            if (light.spot != null && (shines || light.source != null)) {
+                wanted.add(light);
+            }
         }
-
-        private Spot centred() {
-            return new Spot(Vec3.atCenterOf(BlockPos.containing(light)), Vec3.atCenterOf(BlockPos.containing(anchor)));
-        }
+        // by identity: a key which changed since it was put can't be looked up
+        lights.values().removeIf(light -> light.gone);
+        wanted.removeIf(light -> light.gone);
+        return wanted;
     }
 
     private static final class Light {
         private final Object key;
-        private final LightSource source;
-        private final Glow glow;
-        private final int fadeOutMillis;
-        private Spot spot;
+        private final LightStyle style;
+        private LightGlow glow;
+        private LightSource source;
+        private LightSpot spot;
         private boolean on;
-        private boolean inEngine;
+        private boolean removed;
         private boolean stopped;
+        private boolean gone;
         private long stoppedAt;
 
-        private Light(Object key, LightStyle style, Glow glow) {
+        private Light(Object key, LightStyle style, LightGlow glow) {
             this.key = key;
-            this.source = style.source();
+            this.style = style;
             this.glow = glow;
-            this.fadeOutMillis = style.fadeOutMillis();
+        }
+
+        private void drop() {
+            if (source != null) {
+                source.drop();
+                source = null;
+            }
+            on = false;
+        }
+
+        private void end() {
+            gone = true;
+            drop();
         }
     }
 }

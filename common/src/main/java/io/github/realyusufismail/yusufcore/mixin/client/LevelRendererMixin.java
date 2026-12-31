@@ -1,6 +1,6 @@
 package io.github.realyusufismail.yusufcore.mixin.client;
 
-import io.github.realyusufismail.yusufcore.client.light.ClientLights;
+import io.github.realyusufismail.yusufcore.client.light.LightRendering;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -30,7 +30,7 @@ public class LevelRendererMixin {
     private void yusufcore$moveLights(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera,
                                       GameRenderer gameRenderer, LightTexture lightTexture,
                                       Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
-        ClientLights.frame((LevelRenderer) (Object) this, camera);
+        LightRendering.frame((LevelRenderer) (Object) this, camera);
     }
 
     // every loader draws this layer once a frame, after the solid blocks and entities
@@ -38,7 +38,7 @@ public class LevelRendererMixin {
     private void yusufcore$colourLights(RenderType type, double x, double y, double z,
                                         Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
         if (type == RenderType.translucent()) {
-            ClientLights.tint(x, y, z, frustumMatrix, projectionMatrix);
+            LightRendering.tint(x, y, z, frustumMatrix, projectionMatrix);
         }
     }
 
@@ -47,27 +47,27 @@ public class LevelRendererMixin {
             at = @At("STORE"), ordinal = 1)
     private static int yusufcore$addLight(int blockLight, BlockAndTintGetter level, BlockState state,
                                           BlockPos pos) {
-        return ClientLights.blockLight(blockLight, pos);
+        return LightRendering.blockLight(blockLight, pos);
     }
 
     @Inject(method = "blockChanged", at = @At("HEAD"))
     private void yusufcore$spreadLightAgain(BlockGetter changed, BlockPos pos, BlockState oldState,
                                             BlockState newState, int flags, CallbackInfo ci) {
-        ClientLights.blockChanged(changed, pos);
+        LightRendering.blockChanged(changed, pos);
     }
 
     @Inject(method = "onChunkLoaded", at = @At("HEAD"))
     private void yusufcore$spreadLightIntoChunk(ChunkPos pos, CallbackInfo ci) {
-        ClientLights.chunkChanged(level, pos);
+        LightRendering.chunkChanged(level, pos);
     }
 
     @Inject(method = "allChanged", at = @At("HEAD"))
-    private void yusufcore$dropLights(CallbackInfo ci) {
-        ClientLights.reset();
+    private void yusufcore$rebuildLights(CallbackInfo ci) {
+        LightRendering.rebuild();
     }
 
     @Inject(method = "setLevel", at = @At("HEAD"))
     private void yusufcore$leaveLevel(ClientLevel newLevel, CallbackInfo ci) {
-        ClientLights.reset();
+        LightRendering.levelChanged();
     }
 }

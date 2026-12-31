@@ -1,6 +1,7 @@
 package io.github.realyusufismail.yusufcore.light;
 
 import io.github.realyusufismail.yusufcore.client.ClientSettings;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -19,6 +20,7 @@ public enum LightMode {
         return values()[(ordinal() + 1) % values().length];
     }
 
+    @ApiStatus.Internal
     public boolean colours(Predicate<String> isModLoaded) {
         return this != OFF && OTHER_RENDERERS.stream().noneMatch(isModLoaded);
     }
@@ -27,6 +29,7 @@ public enum LightMode {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    @ApiStatus.Internal
     public static LightMode load(Path file) {
         String saved = ClientSettings.get(file, KEY).orElse(null);
         for (LightMode mode : values()) {
@@ -37,11 +40,19 @@ public enum LightMode {
         return SMOOTH;
     }
 
+    @ApiStatus.Internal
     public static void save(Path file, LightMode mode) {
         ClientSettings.save(file, KEY, mode.id());
     }
 
+    /** Saves the mode only if the file has none, and says whether it did. */
+    @ApiStatus.Internal
+    public static boolean saveIfAbsent(Path file, LightMode mode) {
+        return ClientSettings.saveIfAbsent(file, KEY, mode.id());
+    }
+
     /** Whether the file holds this setting at all, whatever it says. */
+    @ApiStatus.Internal
     public static boolean isSaved(Path file) {
         return ClientSettings.get(file, KEY).isPresent();
     }

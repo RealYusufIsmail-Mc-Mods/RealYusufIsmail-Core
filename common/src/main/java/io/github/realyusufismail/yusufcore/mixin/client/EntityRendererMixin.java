@@ -1,6 +1,6 @@
 package io.github.realyusufismail.yusufcore.mixin.client;
 
-import io.github.realyusufismail.yusufcore.client.light.ClientLights;
+import io.github.realyusufismail.yusufcore.client.light.LightRendering;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,7 +17,7 @@ public class EntityRendererMixin<T extends Entity> {
 
     @Inject(method = "getPackedLightCoords", at = @At("HEAD"))
     private void yusufcore$findLight(T entity, float partialTick, CallbackInfoReturnable<Integer> cir) {
-        yusufcore$light = ClientLights.entityLight(entity, partialTick);
+        yusufcore$light = LightRendering.entityLight(entity, partialTick);
     }
 
     @ModifyArg(method = "getPackedLightCoords", index = 0,

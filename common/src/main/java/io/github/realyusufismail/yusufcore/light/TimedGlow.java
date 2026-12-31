@@ -8,14 +8,14 @@ import java.util.function.Supplier;
  * @param at    where it is now, or null once there is nothing to follow, which ends the light early
  * @param until when it ends, from {@code Util.getMillis()}
  */
-public record TimedGlow(Supplier<MovingLights.Spot> at, long until) implements MovingLights.Glow {
+public record TimedGlow(Supplier<LightSpot> at, long until) implements LightGlow {
     @Override
     public boolean shines(long now) {
         return now < until && at.get() != null;
     }
 
     @Override
-    public MovingLights.Spot spot(long now) {
+    public LightSpot spot(long now) {
         return at.get();
     }
 }

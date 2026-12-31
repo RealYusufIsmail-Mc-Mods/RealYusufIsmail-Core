@@ -13,19 +13,19 @@ import java.util.function.Supplier;
  * @param position where on the entity the light is
  */
 public record EntityGlow(Supplier<? extends Entity> entity, Function<? super Entity, Vec3> position)
-        implements MovingLights.Glow {
+        implements LightGlow {
     @Override
     public boolean shines(long now) {
         return entity.get() != null;
     }
 
     @Override
-    public MovingLights.Spot spot(long now) {
+    public LightSpot spot(long now) {
         Entity found = entity.get();
         if (found == null) {
             return null;
         }
         Vec3 at = position.apply(found);
-        return new MovingLights.Spot(at, at);
+        return new LightSpot(at, at);
     }
 }

@@ -1,5 +1,8 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
+
+@ApiStatus.Internal
 public interface LightSpace {
     int CLOSED = -1;
     int COST = 0xFF;

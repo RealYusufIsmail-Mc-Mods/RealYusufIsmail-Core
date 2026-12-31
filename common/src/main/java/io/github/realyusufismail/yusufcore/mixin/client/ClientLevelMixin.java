@@ -1,6 +1,6 @@
 package io.github.realyusufismail.yusufcore.mixin.client;
 
-import io.github.realyusufismail.yusufcore.client.light.ClientLights;
+import io.github.realyusufismail.yusufcore.client.light.LightRendering;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ClientLevelMixin {
     @Inject(method = "unload", at = @At("TAIL"))
     private void yusufcore$takeLightOutOfChunk(LevelChunk chunk, CallbackInfo ci) {
-        ClientLights.chunkChanged((ClientLevel) (Object) this, chunk.getPos());
+        LightRendering.chunkChanged((ClientLevel) (Object) this, chunk.getPos());
     }
 }

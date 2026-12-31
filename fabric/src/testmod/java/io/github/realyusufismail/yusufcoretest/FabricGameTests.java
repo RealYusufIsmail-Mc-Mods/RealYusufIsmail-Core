@@ -324,4 +324,76 @@ public class FabricGameTests implements FabricGameTest {
         LightChecks.theMovingLightSettingIsKept(helper);
         helper.succeed();
     }
+
+    @GameTest(template = EMPTY)
+    public void brokenLightCodeIsLoggedOnceAnOwner(GameTestHelper helper) {
+        LightChecks.brokenLightCodeIsLoggedOnceAnOwner(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void aKeyThatChangesDoesNotBreakTheFrame(GameTestHelper helper) {
+        LightChecks.aKeyThatChangesDoesNotBreakTheFrame(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void aGlowCanClearAndAddLights(GameTestHelper helper) {
+        LightChecks.aGlowCanClearAndAddLights(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void puttingTheSameLightEveryFrameKeepsIt(GameTestHelper helper) {
+        LightChecks.puttingTheSameLightEveryFrameKeepsIt(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void onlyDrawnLightsHoldASource(GameTestHelper helper) {
+        LightChecks.onlyDrawnLightsHoldASource(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void rebuildingKeepsTheLights(GameTestHelper helper) {
+        LightChecks.rebuildingKeepsTheLights(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void aRemovedLightFadesOut(GameTestHelper helper) {
+        LightChecks.aRemovedLightFadesOut(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void lightsWaitWhileNothingIsDrawn(GameTestHelper helper) {
+        LightChecks.lightsWaitWhileNothingIsDrawn(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void aLightStyleIsCheckedAndCompared(GameTestHelper helper) {
+        LightChecks.aLightStyleIsCheckedAndCompared(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void aSettingsFileThatCannotBeReadIsLeftAlone(GameTestHelper helper) {
+        LightChecks.aSettingsFileThatCannotBeReadIsLeftAlone(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void anImportedModeNeverReplacesAChosenOne(GameTestHelper helper) {
+        LightChecks.anImportedModeNeverReplacesAChosenOne(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public void twoThreadsSavingSettingsKeepBoth(GameTestHelper helper) {
+        LightChecks.twoThreadsSavingSettingsKeepBoth(helper);
+        helper.succeed();
+    }
 }

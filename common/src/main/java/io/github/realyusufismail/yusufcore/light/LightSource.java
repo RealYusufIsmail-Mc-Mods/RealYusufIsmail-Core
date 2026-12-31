@@ -1,5 +1,8 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
+
+@ApiStatus.Internal
 public final class LightSource {
     final float radius;
     final int reach;

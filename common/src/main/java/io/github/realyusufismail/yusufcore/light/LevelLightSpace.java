@@ -1,5 +1,6 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+@ApiStatus.Internal
 public final class LevelLightSpace implements LightSpace {
     private final BlockGetter level;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

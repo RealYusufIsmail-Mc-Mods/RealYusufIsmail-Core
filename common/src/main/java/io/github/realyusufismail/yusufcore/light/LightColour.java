@@ -1,5 +1,8 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
+
+@ApiStatus.Internal
 public final class LightColour {
     private static final float STRONGEST = 2;
     private static final float LEAST_AMBIENT = 3;

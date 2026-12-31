@@ -1,10 +1,12 @@
 package io.github.realyusufismail.yusufcore.light;
 
+import org.jetbrains.annotations.ApiStatus;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@ApiStatus.Internal
 public final class LightEngine {
     public static final int MAX_RADIUS = 14;
     public static final int UPDATE_MILLIS = 50;
@@ -31,6 +33,11 @@ public final class LightEngine {
             source.reset();
             sources.add(source);
         }
+    }
+
+    /** Every light spreads again at the next update, without fading in again. */
+    public void rebuild() {
+        sources.forEach(source -> source.blocksChanged = true);
     }
 
     public float level(int x, int y, int z) {
