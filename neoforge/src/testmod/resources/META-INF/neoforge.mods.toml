@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="yusufcoretest"
+version="${mod_version}"
+displayName="Core Test"
+
+[[dependencies.yusufcoretest]]
+modId="yusufcore"
+type="required"
+versionRange="[${mod_version},)"
+ordering="AFTER"
+side="BOTH"

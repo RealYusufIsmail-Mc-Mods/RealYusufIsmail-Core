@@ -1,0 +1,46 @@
+plugins {
+    id 'multiloader-common'
+}
+
+configurations {
+    commonJava {
+        canBeResolved = true
+    }
+    commonResources {
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    commonJava project(path: ':common', configuration: 'commonJava')
+    commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.commonJava)
+    source(configurations.commonJava)
+}
+
+tasks.named('processResources', ProcessResources) {
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources)
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn(configurations.commonJava, configurations.commonResources)
+    from(configurations.commonJava)
+    from(configurations.commonResources)
+}
+
+// The test mod, yusufcoretest. It is loaded in dev runs only and never goes into a released jar.
+// Each loader adds its own classpath and run setup on top of this.
+sourceSets {
+    testmod {
+        java.srcDir rootProject.file('common/src/testmod/java')
+        resources.srcDir rootProject.file('common/src/testmod/resources')
+    }
+}
+
+tasks.named('check') {
+    dependsOn('testmodClasses')
+}

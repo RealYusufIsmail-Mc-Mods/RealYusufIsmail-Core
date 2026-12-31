@@ -1,39 +1,116 @@
-![logo.png](src%2Fmain%2Fresources%2Flogo.png)
+# RealYusufIsmail Core
 
-## About this Mod
+A library shared by RealYusufIsmail's Minecraft mods. It is for Minecraft 1.21.1 and Java 21 on Fabric,
+NeoForge and Forge, with mod id `yusufcore`. Several mods can carry it and run in the same game.
 
-This mod is a library contain code shared across all my mods and also makes it easer to implement better features at a faster rate.
+It is not released yet. Versions for older Minecraft are on the `1.16.5` and other branches.
 
-## Use
+The examples below belong to a mod called `mymod`.
 
-This is for developers wanting to use this lib
+## Entry points
 
-To use RealYusufIsmail core in your project, you need to add dependencies for Realyusufismail core. Add the following to your build.gradle.
+The core sets itself up on every loader. Your mod calls its own common init, and on NeoForge and Forge
+also attaches its registrations to its own mod bus.
 
-Code to add to `build.gradle`
+```java
+// Fabric
+public class MyModFabric implements ModInitializer {
+    public void onInitialize() {
+        MyMod.init();
+    }
+}
 
-```gradle
-repositories {
-    mavenCentral()
+// NeoForge
+@Mod(MyMod.MOD_ID)
+public class MyModNeoForge {
+    public MyModNeoForge(IEventBus modBus) {
+        MyMod.init();
+        NeoForgeRegistration.register(MyMod.MOD_ID, modBus);
+    }
+}
+
+// Forge
+@Mod(MyMod.MOD_ID)
+public class MyModForge {
+    public MyModForge(FMLJavaModLoadingContext context) {
+        MyMod.init();
+        ForgeRegistration.register(MyMod.MOD_ID, context.getModEventBus());
+    }
 }
 ```
 
-```gradle
-dependencies {
-     implementation group: 'io.github.realyusufismail', name: 'realyusufismailcore', version: '1.16.5-5.0.0'
+Your mod should also list `yusufcore` as a dependency in its loader metadata.
+
+## Registration
+
+```java
+public final class MyItems {
+    private static final RegistrationProvider<Item> ITEMS =
+            RegistrationProvider.get(Registries.ITEM, MyMod.MOD_ID);
+
+    public static final RegistryObject<Item> WAND =
+            ITEMS.register("wand", () -> new Item(new Item.Properties()));
+
+    public static void init() {
+    }
 }
 ```
 
-## Other Info
-[![alt text](hosting.png)](https://www.kinetichosting.net)
+Call `MyItems.init()` from `MyMod.init()`. Every provider must exist before
+`NeoForgeRegistration.register` or `ForgeRegistration.register` is called, and each of those is called
+once per mod id. Both throw if this is not so. Fabric registers immediately, so there is no attach call.
 
-![Long Term Support](https://img.shields.io/badge/Long_Term_Support-1.16.5-green)
-![Short Term Support](https://img.shields.io/badge/Long_Term_Support-1.20.1-green)
-[![](http://cf.way2muchnoise.eu/versions/497372.svg)](https://www.curseforge.com/minecraft/mc-mods/realyusufismail-core)
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/io.github.realyusufismail/realyusufismailcore/badge.svg)](https://maven-badges.herokuapp.com/maven-central/io.github.realyusufismail.realyusufismailcore/realyusufismailcore)
+## JSON data
 
-This mod can be used in a modpack
+```java
+public record Hero(String name, int power) {
+    static final Codec<Hero> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("name").forGetter(Hero::name),
+            Codec.INT.fieldOf("power").forGetter(Hero::power)
+    ).apply(instance, Hero::new));
+}
 
-To contribute to this mod all you need to is write some code and create a pr and I will check it.
+public static final JsonDataLoader<Hero> HEROES =
+        new JsonDataLoader<>("mymod/heroes", Hero.CODEC, LOGGER);
 
-Copyright 2023, Yusuf Ismail, All rights reserved.
+// in MyMod.init()
+DataLoaders.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, "heroes"), HEROES);
+```
+
+This reads `data/<namespace>/mymod/heroes/*.json`, so data packs can add heroes. Read them with
+`HEROES.all()` or `HEROES.get(id)`. A bad file is logged by your logger, listed in `HEROES.skipped()`
+and left out. `/reload` reads everything again.
+
+The folder is shared by all namespaces. Two mods that both use `heroes` would read each other's files,
+so put your mod id in the folder name.
+
+## Cooldowns
+
+```java
+public static final Cooldowns COOLDOWNS = new Cooldowns();
+
+// on the server
+ResourceLocation blast = ResourceLocation.fromNamespaceAndPath(MOD_ID, "blast");
+long now = level.getGameTime();
+if (COOLDOWNS.isReady(player.getUUID(), blast, now)) {
+    COOLDOWNS.start(player.getUUID(), blast, now, 100);
+}
+```
+
+`remaining` gives the ticks left and `clear` ends cooldowns early. The core forgets a player's cooldowns
+when they leave and all of them when the server stops. They are not saved. If game time is earlier than
+when a cooldown started, it counts as ready.
+
+## Platform helper
+
+`Services.PLATFORM` has `platformName()`, `isModLoaded(id)`, `isDevelopmentEnvironment()` and
+`creativeTabBuilder()`.
+
+## Building
+
+You need JDK 21. `./gradlew build` makes the jars in each loader's `build/libs`. The GameTests run with
+`./gradlew :fabric:runGameTestServer`, `:neoforge:runGameTestServer` and `:forge:runGameTestServer`.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).

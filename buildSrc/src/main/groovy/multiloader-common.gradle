@@ -1,0 +1,82 @@
+plugins {
+    id 'java-library'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = "${mod_id}-${project.name}-${minecraft_version}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+    withSourcesJar()
+}
+
+repositories {
+    exclusiveContent {
+        forRepositories(
+                maven {
+                    name = 'ParchmentMC'
+                    url = 'https://maven.parchmentmc.org/'
+                },
+                maven {
+                    name = 'NeoForge'
+                    url = 'https://maven.neoforged.net/releases'
+                }
+        )
+        filter { includeGroup('org.parchmentmc.data') }
+    }
+}
+
+dependencies {
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+}
+
+tasks.withType(Jar).configureEach {
+    from(rootProject.files('LICENSE')) {
+        into 'META-INF'
+    }
+}
+
+tasks.withType(ProcessResources).configureEach {
+    def expandProps = [
+            'minecraft_version'           : minecraft_version,
+            'minecraft_version_range'     : minecraft_version_range,
+            'java_version'                : java_version,
+            'neo_version'                 : neo_version,
+            'loader_version_range'        : loader_version_range,
+            'forge_version'               : forge_version,
+            'forge_version_range'         : forge_version_range,
+            'forge_loader_version_range'  : forge_loader_version_range,
+            'fabric_version'              : fabric_version,
+            'fabric_loader_version'       : fabric_loader_version,
+            'mod_id'                      : mod_id,
+            'mod_name'                    : mod_name,
+            'mod_license'                 : mod_license,
+            'mod_version'                 : mod_version,
+            'mod_authors'                 : mod_authors,
+            'mod_description'             : mod_description,
+            'mod_display_url'             : mod_display_url,
+            'mod_issue_tracker_url'       : mod_issue_tracker_url
+    ]
+
+    def jsonExpandProps = expandProps.collectEntries { key, value ->
+        [(key): value.toString().replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')]
+    }
+
+    filesMatching(['META-INF/neoforge.mods.toml', 'META-INF/mods.toml']) {
+        expand expandProps
+    }
+
+    filesMatching(['fabric.mod.json', 'pack.mcmeta']) {
+        expand jsonExpandProps
+    }
+
+    inputs.properties(expandProps)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

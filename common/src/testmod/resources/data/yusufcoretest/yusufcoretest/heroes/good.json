@@ -1,0 +1,7 @@
+{
+  "name": "Test Hero",
+  "power": 7,
+  "moves": [
+    "punch"
+  ]
+}
