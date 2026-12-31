@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0] - Unreleased
+## [1.0.0-beta.1] - Unreleased
 
 A new library for Minecraft 1.21.1 on Fabric, NeoForge and Forge. It replaces the old Forge 1.16.5
 library, which is on the `1.16.5` branch.

@@ -3,13 +3,14 @@
 A library shared by RealYusufIsmail's Minecraft mods. It is for Minecraft 1.21.1 and Java 21 on Fabric,
 NeoForge and Forge, with mod id `yusufcore`. Several mods can carry it and run in the same game.
 
-It is not released yet. Versions for older Minecraft are on the `1.16.5` and other branches.
+It is in beta, on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/realyusufismail-core), and may still
+change before 1.0.0. Versions for older Minecraft are on the `1.16.5` and other branches.
 
 The examples below belong to a mod called `mymod`.
 
 ## Use it in your mod
 
-Once released, the core will be on Maven Central as `yusufcore-common-1.21.1`, `yusufcore-fabric-1.21.1`,
+From 1.0.0, the core will be on Maven Central as `yusufcore-common-1.21.1`, `yusufcore-fabric-1.21.1`,
 `yusufcore-neoforge-1.21.1` and `yusufcore-forge-1.21.1`, under `io.github.realyusufismail`. Each loader
 build depends on its own artifact and packs it inside the mod's jar, so players install only your mod.
 Shared code can compile against the common one with `compileOnly`. All need `mavenCentral()` in
