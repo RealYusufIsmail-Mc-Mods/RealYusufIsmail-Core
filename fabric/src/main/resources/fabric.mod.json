@@ -22,7 +22,8 @@
     ]
   },
   "mixins": [
-    "yusufcore.mixins.json"
+    "yusufcore.mixins.json",
+    "yusufcore.fabric.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.15.11",
