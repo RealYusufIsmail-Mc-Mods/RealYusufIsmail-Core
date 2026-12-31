@@ -13,4 +13,7 @@ library, which is on the `1.16.5` branch.
 - Player data with codecs: saved with the player, kept or reset on death, and synced to the owner or to
   everyone watching. Unreadable data and data of removed mods is kept.
 - Cooldowns for each player and id, cleared when the player leaves or the server stops.
+- Moving, coloured light that stops at walls, shared by every mod: on entities, from a mod's own state each
+  frame, at a moving spot and along a line. One Smooth, Fast or Off setting.
+- A small settings file helper.
 - A small platform helper: loader name, mod detection, development check and creative tab builder.
