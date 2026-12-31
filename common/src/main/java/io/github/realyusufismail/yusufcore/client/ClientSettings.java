@@ -87,10 +87,9 @@ public final class ClientSettings {
 
     // to a new file which then takes the old one's place, so a crash can't leave half a file
     private static boolean write(Path path, Properties properties) {
-        Path written = null;
+        Path written = path.resolveSibling(path.getFileName() + ".tmp");
         try {
             Files.createDirectories(path.getParent());
-            written = Files.createTempFile(path.getParent(), path.getFileName().toString(), ".tmp");
             try (Writer writer = Files.newBufferedWriter(written)) {
                 properties.store(writer, null);
             }
@@ -102,9 +101,7 @@ public final class ClientSettings {
             return true;
         } catch (IOException e) {
             YusufCore.LOGGER.warn("Could not save {}", path, e);
-            if (written != null) {
-                written.toFile().delete();
-            }
+            written.toFile().delete();
             return false;
         }
     }
