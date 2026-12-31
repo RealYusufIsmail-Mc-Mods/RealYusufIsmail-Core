@@ -14,7 +14,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every task needs Forge set up. Its download server often times out and one slow file stops the setup,
+  # but a new try carries on from there. The other jobs reuse the result.
+  forge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      key: ${{ steps.cache.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/minecraftforge
+          key: forge-${{ hashFiles('gradle.properties', 'build.gradle', 'forge/build.gradle') }}
+      - uses: actions/setup-java@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Set up Forge
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for try in $(seq 15); do
+            ./gradlew help && exit 0
+            echo "::warning::Forge setup failed on try $try"
+            sleep 10
+          done
+          exit 1
+
   jars:
+    needs: forge
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,9 +55,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
-      # Forge's download server often times out, and every task needs Forge set up first.
-      - name: Set up Forge
-        run: for try in 1 2 3; do ./gradlew help && exit 0; done; exit 1
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/minecraftforge
+          key: ${{ needs.forge.outputs.key }}
+          fail-on-cache-miss: true
       - run: ./gradlew build
 
       - name: Check the test mod is not in any jar
@@ -38,6 +72,7 @@ jobs:
           done
 
   gametest:
+    needs: forge
     runs-on: ubuntu-latest
     # A game server that crashes while starting can hang instead of exiting.
     timeout-minutes: 30
@@ -58,9 +93,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
-      # Forge's download server often times out, and every task needs Forge set up first.
-      - name: Set up Forge
-        run: for try in 1 2 3; do ./gradlew help && exit 0; done; exit 1
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/minecraftforge
+          key: ${{ needs.forge.outputs.key }}
+          fail-on-cache-miss: true
 
       # The game can crash or find no tests while Gradle still succeeds, so look for the exact count.
       - name: Run GameTests
