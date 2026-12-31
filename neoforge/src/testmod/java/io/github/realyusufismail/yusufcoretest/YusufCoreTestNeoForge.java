@@ -4,6 +4,8 @@ import io.github.realyusufismail.yusufcore.registry.NeoForgeRegistration;
 import io.github.realyusufismail.yusufcore.registry.RegistrationProvider;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -16,6 +18,7 @@ public class YusufCoreTestNeoForge {
 
     public YusufCoreTestNeoForge(IEventBus modBus) {
         YusufCoreTest.init();
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.Clone event) -> YusufCoreTest.onRespawn(event.getEntity()));
         RegistrationProvider.get(Registries.ITEM, UNATTACHED_ITEM.getNamespace())
                 .register(UNATTACHED_ITEM.getPath(), () -> new Item(new Item.Properties()));
         NeoForgeRegistration.register(YusufCoreTest.MOD_ID, modBus);

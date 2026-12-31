@@ -13,6 +13,9 @@
       "io.github.realyusufismail.yusufcoretest.FabricGameTests"
     ]
   },
+  "mixins": [
+    "yusufcoretest.mixins.json"
+  ],
   "depends": {
     "yusufcore": "*"
   }

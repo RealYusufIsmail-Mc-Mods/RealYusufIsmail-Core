@@ -60,6 +60,94 @@ Call `MyItems.init()` from `MyMod.init()`. Every provider must exist before
 `NeoForgeRegistration.register` or `ForgeRegistration.register` is called, and each of those is called
 once per mod id. Both throw if this is not so. Fabric registers immediately, so there is no attach call.
 
+## Packets
+
+A packet is an ordinary `CustomPacketPayload`. Declare it once, from your common init, as going one way.
+
+```java
+public record Blast(int power) implements CustomPacketPayload {
+    public static final Type<Blast> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(MyMod.MOD_ID, "blast"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, Blast> CODEC =
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, Blast::power, Blast::new);
+
+    @Override
+    public Type<Blast> type() {
+        return TYPE;
+    }
+}
+
+// in MyMod.init()
+Packets.toServer(Blast.TYPE, Blast.CODEC, (blast, player) -> blast(player, blast.power()));
+Packets.toClient(Flash.TYPE, Flash.CODEC);
+
+// in your client init only, so a dedicated server never loads client classes
+ClientPackets.handle(Flash.TYPE, flash -> showFlash(flash));
+```
+
+Handlers run on the main thread. A client can send anything, so check what a serverbound packet asks for.
+
+- `Packets.sendToServer(payload)`, from client code.
+- `Packets.sendToPlayer(player, payload)` on the server.
+- `Packets.sendToTracking(player, payload)` to the player and everyone who can see them.
+
+A client without your mod can still join. `sendToPlayer` and `sendToServer` return `false` and send nothing
+when the other side does not have the packet. Registering the same id twice, or registering after the game
+has loaded, throws `IllegalStateException`.
+
+When a packet's format changes, give it a new id. Players with the older version of your mod then lack the
+packet, instead of reading it wrongly.
+
+## Player data
+
+Declare each value once, from your common init. The core saves it in the player's own file, carries it over
+on respawn and sends it to clients if you ask.
+
+```java
+public static final PlayerDataType<Integer> COINS = PlayerDataType
+        .builder(ResourceLocation.fromNamespaceAndPath(MOD_ID, "coins"), Codec.INT, () -> 0)
+        .keepOnDeath()
+        .syncToEveryone(ByteBufCodecs.VAR_INT)
+        .register();
+
+// on the server
+MyData.COINS.update(player, coins -> coins + 1);
+// on either side
+int coins = MyData.COINS.get(player);
+```
+
+- Without `keepOnDeath()` a value goes back to its default when the player dies. It is always kept through a
+  change of dimension, including the way back from the End.
+- Without `syncToOwner` or `syncToEveryone` the value stays on the server.
+- `syncToOwner` sends it to the player it belongs to. `syncToEveryone` also sends it to everyone who can see
+  them. Only changes are sent, at the end of the tick.
+- `set` and `update` work on the server only and throw on a client. On a client `get` returns the last value
+  sent, or the default.
+- Use immutable values with `equals`, such as records. A value changed in place is not noticed.
+- For a timer, store the game time it ends at. Do not change a value that is synced to everyone every tick.
+- One bad entry makes a list codec reject the whole list. Save plain ids, such as `ResourceLocation`s, and
+  look them up when you use them, so that removing an item or spell loses only that entry.
+- A synced value over about 1 MB is logged and not sent. Clients keep what they had.
+
+Nothing saved is thrown away. Data of a mod that was removed is written back unchanged. If your codec cannot
+fully read a saved value, the player gets the default, the error is logged, and the saved form is kept under
+`yusufcore.unreadable` in the player's file (up to 8 for each id, the oldest and the newest).
+
+### Converting an old save
+
+If your mod saved data in the player's tag itself before using the core, read the old key with your own mixin
+at the end of `Player.readAdditionalSaveData` and set the value there. The core has loaded by then, so what you
+set stays. The old key is gone after the next save.
+
+```java
+@Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+private void mymod$convert(CompoundTag tag, CallbackInfo ci) {
+    if (tag.contains("mymod_coins")) {
+        MyData.COINS.set((Player) (Object) this, tag.getInt("mymod_coins"));
+    }
+}
+```
+
 ## JSON data
 
 ```java

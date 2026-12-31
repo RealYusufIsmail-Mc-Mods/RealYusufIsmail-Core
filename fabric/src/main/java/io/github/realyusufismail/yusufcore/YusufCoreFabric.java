@@ -3,8 +3,12 @@ package io.github.realyusufismail.yusufcore;
 import io.github.realyusufismail.yusufcore.cooldown.Cooldowns;
 import io.github.realyusufismail.yusufcore.data.DataLoaders;
 import io.github.realyusufismail.yusufcore.data.JsonDataLoader;
+import io.github.realyusufismail.yusufcore.network.FabricNetworking;
+import io.github.realyusufismail.yusufcore.network.Packets;
+import io.github.realyusufismail.yusufcore.player.PlayerSync;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -23,8 +27,15 @@ public class YusufCoreFabric implements ModInitializer {
         // Other mods may initialise before or after the core, so this takes both.
         DataLoaders.onRegister((id, loader) -> ResourceManagerHelper.get(PackType.SERVER_DATA)
                 .registerReloadListener(new Identified(id, loader)));
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> Cooldowns.forgetPlayer(handler.getPlayer().getUUID()));
+        Packets.onRegister(FabricNetworking::register);
+        ServerTickEvents.END_SERVER_TICK.register(PlayerSync::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Cooldowns.forgetPlayer(handler.getPlayer().getUUID());
+            // Fabric can fire this on the network thread.
+            server.execute(() -> PlayerSync.playerLeft(handler.getPlayer()));
+        });
+        // Fabric has no "all mods are loaded" event. This one comes after every mod's init.
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> YusufCore.finishLoading());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Cooldowns.forgetEveryone());
     }
 
