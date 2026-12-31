@@ -95,6 +95,9 @@ A client without your mod can still join. `sendToPlayer` and `sendToServer` retu
 when the other side does not have the packet. Registering the same id twice, or registering after the game
 has loaded, throws `IllegalStateException`.
 
+When a packet's format changes, give it a new id. Players with the older version of your mod then lack the
+packet, instead of reading it wrongly.
+
 ## Player data
 
 Declare each value once, from your common init. The core saves it in the player's own file, carries it over
@@ -121,10 +124,29 @@ int coins = MyData.COINS.get(player);
 - `set` and `update` work on the server only and throw on a client. On a client `get` returns the last value
   sent, or the default.
 - Use immutable values with `equals`, such as records. A value changed in place is not noticed.
+- For a timer, store the game time it ends at. Do not change a value that is synced to everyone every tick.
+- One bad entry makes a list codec reject the whole list. Save plain ids, such as `ResourceLocation`s, and
+  look them up when you use them, so that removing an item or spell loses only that entry.
+- A synced value over about 1 MB is logged and not sent. Clients keep what they had.
 
 Nothing saved is thrown away. Data of a mod that was removed is written back unchanged. If your codec cannot
 fully read a saved value, the player gets the default, the error is logged, and the saved form is kept under
-`yusufcore.unreadable` in the player's file.
+`yusufcore.unreadable` in the player's file (up to 8 for each id, the oldest and the newest).
+
+### Converting an old save
+
+If your mod saved data in the player's tag itself before using the core, read the old key with your own mixin
+at the end of `Player.readAdditionalSaveData` and set the value there. The core has loaded by then, so what you
+set stays. The old key is gone after the next save.
+
+```java
+@Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+private void mymod$convert(CompoundTag tag, CallbackInfo ci) {
+    if (tag.contains("mymod_coins")) {
+        MyData.COINS.set((Player) (Object) this, tag.getInt("mymod_coins"));
+    }
+}
+```
 
 ## JSON data
 
