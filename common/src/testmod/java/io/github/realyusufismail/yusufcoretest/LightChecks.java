@@ -280,9 +280,9 @@ public final class LightChecks {
 
         MadeUpSpace corridor = new MadeUpSpace(pos -> false);
         LightEngine far = new LightEngine(corridor);
-        LightSource wand = new LightSource(3, 15, 0xFFFFFF, 0, 0);
-        wand.move(8.5, 0.5, 0.5, 0.5, 0.5, 0.5);
-        far.start(wand);
+        LightSource source = new LightSource(3, 15, 0xFFFFFF, 0, 0);
+        source.move(8.5, 0.5, 0.5, 0.5, 0.5, 0.5);
+        far.start(source);
         far.update(0);
         corridor.closed = pos -> pos.getX() == 3;
         far.blockChanged(3, 0, 0);
@@ -337,9 +337,9 @@ public final class LightChecks {
         MadeUpSpace space = new MadeUpSpace(pos -> false);
         space.sealedBelow = 0;
         LightEngine above = new LightEngine(space);
-        LightSource wand = new LightSource(8, 15, 0xFFFFFF, 0, 0);
-        wand.move(0.5, -1.5, 0.5, 0.5, 1.5, 0.5);
-        above.start(wand);
+        LightSource source = new LightSource(8, 15, 0xFFFFFF, 0, 0);
+        source.move(0.5, -1.5, 0.5, 0.5, 1.5, 0.5);
+        above.start(source);
         above.update(0);
         helper.assertTrue(above.level(0, 0, 0) > 0 && above.level(0, -1, 0) == 0,
                 "The light went through a closed face");
