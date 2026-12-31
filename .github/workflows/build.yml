@@ -23,6 +23,9 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
+      # Forge's download server often times out, and every task needs Forge set up first.
+      - name: Set up Forge
+        run: for try in 1 2 3; do ./gradlew help && exit 0; done; exit 1
       - run: ./gradlew build
 
       - name: Check the test mod is not in any jar
@@ -55,6 +58,9 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
+      # Forge's download server often times out, and every task needs Forge set up first.
+      - name: Set up Forge
+        run: for try in 1 2 3; do ./gradlew help && exit 0; done; exit 1
 
       # The game can crash or find no tests while Gradle still succeeds, so look for the exact count.
       - name: Run GameTests
