@@ -19,6 +19,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
+
 /** A small mod that uses the core the way a real one does. */
 public final class YusufCoreTest {
     public static final String MOD_ID = "yusufcoretest";
@@ -40,10 +42,11 @@ public final class YusufCoreTest {
                     .displayItems((parameters, output) -> output.accept(TEST_ITEM.get()))
                     .build());
 
-    public record Hero(String name, int power) {
+    public record Hero(String name, int power, List<String> moves) {
         static final Codec<Hero> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("name").forGetter(Hero::name),
-                Codec.INT.fieldOf("power").forGetter(Hero::power)
+                Codec.INT.fieldOf("power").forGetter(Hero::power),
+                Codec.STRING.listOf().optionalFieldOf("moves", List.of()).forGetter(Hero::moves)
         ).apply(instance, Hero::new));
     }
 

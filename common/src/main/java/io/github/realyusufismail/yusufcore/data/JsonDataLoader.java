@@ -79,8 +79,11 @@ public class JsonDataLoader<T> extends SimplePreparableReloadListener<JsonDataLo
         files.forEach((id, json) -> {
             try {
                 codec.parse(JsonOps.INSTANCE, json)
-                        .resultOrPartial(error -> logger.error("Skipping {} {}: {}", folder, id, error))
-                        .ifPresentOrElse(value -> loaded.put(id, value), () -> failed.add(id));
+                        .ifSuccess(value -> loaded.put(id, value))
+                        .ifError(error -> {
+                            logger.error("Skipping {} {}: {}", folder, id, error.message());
+                            failed.add(id);
+                        });
             } catch (RuntimeException e) {
                 // Some codecs throw instead of returning an error.
                 logger.error("Skipping {} {}", folder, id, e);

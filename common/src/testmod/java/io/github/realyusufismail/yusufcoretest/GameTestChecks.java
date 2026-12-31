@@ -56,8 +56,9 @@ public final class GameTestChecks {
         helper.assertTrue(heroes.all().keySet().equals(Set.of(YusufCoreTest.id("good"))),
                 "loaded " + heroes.all().keySet());
         helper.assertTrue(heroes.get(YusufCoreTest.id("good"))
-                .equals(Optional.of(new YusufCoreTest.Hero("Test Hero", 7))), "good.json read wrongly");
-        helper.assertTrue(heroes.skipped().equals(Set.of(YusufCoreTest.id("bad"), YusufCoreTest.id("broken"))),
+                .equals(Optional.of(new YusufCoreTest.Hero("Test Hero", 7, List.of("punch")))), "good.json read wrongly");
+        helper.assertTrue(heroes.skipped().equals(Set.of(YusufCoreTest.id("bad"), YusufCoreTest.id("broken"),
+                        YusufCoreTest.id("partly_bad"))),
                 "skipped " + heroes.skipped());
     }
 
