@@ -1,17 +1,13 @@
 # Changelog
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [1.0.0] - Unreleased
 
-## [1.16.5-5.0.4] - 19/12/2023
+A new library for Minecraft 1.21.1 on Fabric, NeoForge and Forge. It replaces the old Forge 1.16.5
+library, which is on the `1.16.5` branch.
 
-### Fixed an issue with the copper forge tag.
+### Added
 
-
-## [1.16.5-5.0.1] - 19/12/2023
-
-### Added new recipe builders.
-
-## [1.16.5-5.0.0] - 18/12/2023
-
-### Updated to recommend forge version and now will restart work on forge 1.16.5
+- Registration that keeps each mod's entries on its own event bus.
+- JSON data loading with codecs, reloaded by `/reload`.
+- Cooldowns for each player and id, cleared when the player leaves or the server stops.
+- A small platform helper: loader name, mod detection, development check and creative tab builder.

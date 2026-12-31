@@ -1,0 +1,76 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  jars:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew build
+
+      - name: Check the test mod is not in any jar
+        run: |
+          for jar in */build/libs/*.jar; do
+            if unzip -l "$jar" | grep -iE 'yusufcoretest|gametest'; then
+              echo "::error::$jar contains test files"
+              exit 1
+            fi
+          done
+
+  gametest:
+    runs-on: ubuntu-latest
+    # A game server that crashes while starting can hang instead of exiting.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - loader: fabric
+            tests: FabricGameTests
+          - loader: neoforge
+            tests: NeoForgeGameTests
+          - loader: forge
+            tests: ForgeGameTests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The game can crash or find no tests while Gradle still succeeds, so look for the exact count.
+      - name: Run GameTests
+        shell: bash
+        run: |
+          expected=$(grep -c '@GameTest(' ${{ matrix.loader }}/src/testmod/java/io/github/realyusufismail/yusufcoretest/${{ matrix.tests }}.java)
+          ./gradlew :${{ matrix.loader }}:runGameTestServer 2>&1 | tee gametest.log
+          grep "All $expected required tests passed" gametest.log
+
+  # The required check on main. It passes only if every other job did.
+  build:
+    needs: [jars, gametest]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the other jobs passed
+        run: |
+          test "${{ needs.jars.result }}" = success
+          test "${{ needs.gametest.result }}" = success
