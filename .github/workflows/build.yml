@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.gradle/caches/minecraftforge
           key: forge-${{ hashFiles('gradle.properties', 'build.gradle', 'forge/build.gradle') }}
@@ -55,7 +55,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/minecraftforge
           key: ${{ needs.forge.outputs.key }}
@@ -93,7 +93,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/minecraftforge
           key: ${{ needs.forge.outputs.key }}
