@@ -1,3 +1,5 @@
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
+
 plugins {
     id 'multiloader-common'
 }
@@ -48,4 +50,27 @@ sourceSets {
 
 tasks.named('check') {
     dependsOn('testmodClasses')
+}
+
+// Uploads this loader's jar. With -PcurseforgeDryRun it only prints what it would send.
+tasks.register('publishCurseForge', TaskPublishCurseForge) {
+    group = 'publishing'
+    notCompatibleWithConfigurationCache('holds the CurseForge token')
+    def loader = [fabric: 'Fabric', neoforge: 'NeoForge', forge: 'Forge'][project.name]
+    def jarTask = tasks.named(project.name == 'fabric' ? 'remapJar' : 'jar')
+    dependsOn(jarTask)
+    disableVersionDetection()
+    debugMode = project.hasProperty('curseforgeDryRun')
+    apiToken = System.getenv('CURSEFORGE_TOKEN') ?: ''
+    def file = upload(curseforge_project_id, jarTask.flatMap { it.archiveFile })
+    file.displayName = "${mod_name} ${mod_version} (${loader} ${minecraft_version})"
+    file.changelogType = 'markdown'
+    file.changelog = '## [' + rootProject.file('CHANGELOG.md').text.split(/(?m)^## \[/)[1].trim()
+    file.releaseType = mod_version.contains('beta') ? 'beta' : 'release'
+    file.addModLoader(loader)
+    file.addGameVersion(minecraft_version, 'Client', 'Server')
+    file.addJavaVersion("Java ${java_version}")
+    if (project.name == 'fabric') {
+        file.addRequirement('fabric-api')
+    }
 }
