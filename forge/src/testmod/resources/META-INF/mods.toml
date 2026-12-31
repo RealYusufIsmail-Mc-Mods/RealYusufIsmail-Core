@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="${forge_loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="yusufcoretest"
+version="${mod_version}"
+displayName="Core Test"
+
+[[dependencies.yusufcoretest]]
+modId="yusufcore"
+mandatory=true
+versionRange="[${mod_version},)"
+ordering="AFTER"
+side="BOTH"

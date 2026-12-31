@@ -1,0 +1,52 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom-remap'
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${parchment_minecraft_version}:${parchment_mappings_version}@zip")
+    }
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+}
+
+sourceSets {
+    testmod {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
+loom {
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}test" {
+            sourceSet sourceSets.testmod
+        }
+    }
+    runs {
+        configureEach {
+            source sourceSets.testmod
+        }
+        server {
+            programArg '--nogui'
+        }
+        gameTestServer {
+            server()
+            vmArg '-Dfabric-api.gametest'
+            runDir 'build/gametest'
+        }
+    }
+}
+
+tasks.named('runGameTestServer') {
+    def world = layout.buildDirectory.dir('gametest/world')
+    doFirst {
+        world.get().asFile.deleteDir()
+    }
+}

@@ -1,0 +1,71 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.minecraftforge.gradle'
+}
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            systemProperty 'forge.enabledGameTestNamespaces', "${mod_id}test"
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+                "${mod_id}test" {
+                    source sourceSets.testmod
+                }
+            }
+        }
+        register('client') {
+            if (System.getProperty('os.name').startsWith('Mac')) {
+                jvmArgs '-XstartOnFirstThread'
+            }
+        }
+        register('server') {
+            args '--nogui'
+        }
+        register('gameTestServer') {
+            workingDir = layout.buildDirectory.dir('gametest')
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    // Forge's maven goes last: it can serve a library's POM without its jar.
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+    maven fg.forgeMaven
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+    testmodImplementation sourceSets.main.output
+}
+
+configurations {
+    testmodImplementation.extendsFrom(implementation)
+    testmodCompileOnly.extendsFrom(compileOnly)
+}
+
+// ForgeGradle gives a run only its source set's classpath. Add the test mod's to the main runs.
+tasks.matching { it.name in ['runClient', 'runServer', 'runGameTestServer'] }.configureEach {
+    dependsOn('testmodClasses')
+    classpath(sourceSets.testmod.runtimeClasspath)
+}
+
+sourceSets.configureEach {
+    def dir = layout.buildDirectory.dir("sourceSets/$it.name")
+    it.output.resourcesDir = dir
+    it.java.destinationDirectory = dir
+}
+
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    def world = layout.buildDirectory.dir('gametest/world')
+    doFirst {
+        world.get().asFile.deleteDir()
+    }
+}

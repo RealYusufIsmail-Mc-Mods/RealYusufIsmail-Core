@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "yusufcoretest",
+  "version": "${mod_version}",
+  "name": "Core Test",
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.realyusufismail.yusufcoretest.YusufCoreTestFabric"
+    ],
+    "fabric-gametest": [
+      "io.github.realyusufismail.yusufcoretest.FabricGameTests"
+    ]
+  },
+  "depends": {
+    "yusufcore": "*"
+  }
+}

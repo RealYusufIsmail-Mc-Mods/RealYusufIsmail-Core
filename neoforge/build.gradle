@@ -1,0 +1,52 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = neo_version
+    parchment {
+        minecraftVersion = parchment_minecraft_version
+        mappingsVersion = parchment_mappings_version
+    }
+
+    addModdingDependenciesTo(sourceSets.testmod)
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = layout.buildDirectory.dir('gametest')
+        }
+        configureEach {
+            sourceSet = sourceSets.testmod
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}test"
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}test" {
+            sourceSet sourceSets.testmod
+        }
+    }
+}
+
+dependencies {
+    testmodImplementation sourceSets.main.output
+}
+
+tasks.named('runGameTestServer') {
+    def world = layout.buildDirectory.dir('gametest/world')
+    doFirst {
+        world.get().asFile.deleteDir()
+    }
+}
