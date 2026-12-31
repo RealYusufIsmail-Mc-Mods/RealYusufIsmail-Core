@@ -32,28 +32,33 @@ How the core behaves:
 - The clock given to `update` must never go back. Use `Util.getMillis()`.
 - Known limit: in tight clutter a block can jump by a few levels when the light enters a new block, because the way around is measured between block centres.
 
-**Lights.** `MovingLights` holds every light, keyed by its owner and the owner's own key. Each has a `Glow`, asked once a frame whether it shines and where it is. A source, glow or entity rule that throws is logged and dropped, and the other lights carry on.
+**Lights.** `MovingLights` holds every light, keyed by its owner and the owner's own key. Each has a `LightGlow`, asked once a frame whether it shines and where it is. A source, glow or entity rule that throws is logged once for its owner and dropped, and the other lights carry on.
 
-**Client** (`client/light`). `ClientLights` owns one engine for the level the player is in. Once a frame it runs each mod's sources, adds lights for the entities that rules match, moves the lights, updates the engine and marks the changed chunk sections to redraw. Changing level or leaving drops every light. Sources and rules stay.
+- Only the nearest 16 hold a `LightSource`, which is about 195 KB. A light gets one when it comes among them and loses it when it leaves, so it fades in again when it comes back.
+- Putting a light with the same key and an equal style swaps the glow and changes nothing else. A different style replaces the light.
+- A removed light fades out as if its glow had stopped shining.
+
+**Client** (`client/light`). `ClientLights` is what mods call. `LightRendering` owns one engine for the level the player is in and is what the mixins call. Once a frame it runs each mod's sources, adds lights for the entities that rules match, moves the lights, updates the engine and marks the changed chunk sections to redraw.
+
+- Changing level or leaving drops every light. Sources and rules stay.
+- When the renderer starts over (F3+A, a resource reload, a new render distance), the lights carry on: each spreads again at its current strength.
+- While the setting is Off, nothing is drawn or spread, and sources and rules are not run. Lights are kept, new ones are stored, and those which finish are forgotten. Turning it on again brings back what is still shining.
 
 **Drawing, step 1: block light.** The mixins are in `mixin/client`, and one more in the Fabric module:
 
 | What is lit | Hook |
 |---|---|
 | Blocks with smooth lighting on or off, liquids, block entities, particles | `LevelRenderer.getLightColor`. NeoForge and Forge's own block lighters ask it too |
-| Custom block models with smooth lighting on, on Fabric | `AoCalculator.getLightmapCoordinates`, Fabric's renderer |
+| Custom block models with smooth lighting on, on Fabric | `AoCalculator.getLightmapCoordinates`, Fabric's renderer. This class is internal to Fabric, so the mixin is allowed to miss |
 | Entities, the hand and what it holds, dropped items | `EntityRenderer.getPackedLightCoords` |
 
-- The hooks raise the block light before it is packed, not the packed result. LambDynamicLights changes the result, and two mods that both replace it cannot both run.
-- A leash is not lit, because it asks for block light another way.
-- Sodium asks `getLightColor` too, so it needs no code of its own. See [With other mods](#with-other-mods).
 - The hooks raise the block light before it is packed, not the packed result. LambDynamicLights changes the result, and two mods that both replace it cannot both run.
 - A leash is not lit, because it asks for block light another way.
 - Sodium asks `getLightColor` too, so it needs no code of its own. See [With other mods](#with-other-mods).
 - Block light has the normal torch colour and does not flicker.
 - Redrawing chunk sections is the main cost.
 
-**Setting.** Smooth, Fast and Off, one for every mod, saved in `config/yusufcore-client.properties` as `movingLight`. Smooth moves the light with the frame. Fast keeps it at block centres, so it redraws less. Off draws nothing. The core has no screen for it: a mod changes it with `ClientLights.cycleMode()` or `setMode`.
+**Setting.** Smooth, Fast and Off, one for every mod, saved in `config/yusufcore-client.properties` as `movingLight`. The file is written whole and then moved into place. One that cannot be read is never written over, and the choice is then kept until the game closes. Smooth moves the light with the frame. Fast keeps it at block centres, so it redraws less. Off draws nothing. The core has no screen for it: a mod changes it with `ClientLights.cycleMode()` or `setMode`, and brings over an older setting of its own with `importMode`.
 
 **Drawing, step 2: coloured light.** A pass on top of Minecraft's picture, with no chunk redraws. `client/light/TintPass` draws it from the HEAD of `LevelRenderer.renderSectionLayer` for the translucent layer, which every loader calls once a frame, after solid blocks, entities and block entities. It has its own GL program, compiled once from `assets/yusufcore/shaders/light_tint.vsh` and `.fsh`, so no loader needs a shader event.
 

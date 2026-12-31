@@ -195,12 +195,14 @@ Moving, coloured light that stops at walls, drawn on each client. One engine ser
 16 lights are drawn. Use it from your client init only. [docs/light.md](docs/light.md) has how it works and
 where it falls short.
 
-A `LightStyle` says what a light looks like: radius in blocks (at most 14), strength (a light level, 0 to 15),
-colour, fade in and fade out in milliseconds, and whether it flickers.
+A `LightStyle` says what a light looks like. Start from a colour and change what you need:
 
 ```java
-static final LightStyle FIRE = new LightStyle(10, 13, 0xFF8A2A, 200, 400, true);
+// radius 10 blocks (1 to 14), strength 13 (a light level, 1 to 15), fading in over 200 ms and out over 400 ms
+static final LightStyle FIRE = LightStyle.of(0xFF8A2A).radius(10).strength(13).fade(200, 400).flickering();
 ```
+
+Without those calls a light has radius 14, strength 14, the same fades and no flicker.
 
 On every entity of a type, or every entity that matches something:
 
@@ -209,24 +211,22 @@ ClientLights.forEntities(id("fireball"), MyEntities.FIREBALL, FIRE);
 ClientLights.forEntities(id("burning"), entity -> entity instanceof Zombie && entity.isOnFire(), FIRE);
 ```
 
-From your own state, once a frame:
+From your own state, once a frame. Putting the same light again is cheap and does not restart it:
 
 ```java
 ClientLights.eachFrame(id("torch_bearers"), frame -> {
     for (Player player : frame.level().players()) {
-        if (MyData.LIT.get(player) && !frame.contains(player.getUUID())) {
-            UUID uuid = player.getUUID();
-            frame.put(uuid, FIRE, new EntityGlow(() -> {
-                Player found = Minecraft.getInstance().level.getPlayerByUUID(uuid);
-                return found != null && MyData.LIT.get(found) ? found : null;
-            }, found -> found.getEyePosition(ClientLights.partialTick(found))));
+        if (MyData.LIT.get(player)) {
+            frame.put(player.getUUID(), FIRE, ClientLights.entityGlow(player));
+        } else {
+            frame.remove(player.getUUID());
         }
     }
 });
 ```
 
 Once, when something happens, such as in a packet handler. `id("flash")` is your mod's, and the second argument
-is any key of yours. A light with the same owner and key is replaced.
+is any key of yours.
 
 ```java
 // on an entity until it is gone
@@ -235,25 +235,33 @@ ClientLights.put(id("flash"), entity.getId(), FIRE, ClientLights.entityGlow(enti
 // at a moving spot for half a second. The second point is in open air, so walls block the light correctly
 ClientLights.put(id("flash"), entity.getId(), FIRE, new TimedGlow(() -> {
     Vec3 eyes = entity.getEyePosition(ClientLights.partialTick(entity));
-    return new MovingLights.Spot(eyes.add(entity.getLookAngle()), eyes);
+    return new LightSpot(eyes.add(entity.getLookAngle()), eyes);
 }, Util.getMillis() + 500));
 
 // flying along a line at 40 blocks a second
 ClientLights.put(id("bolt"), entity.getId(), FIRE,
         new TravellingGlow(() -> from, from, to, Util.getMillis(), 40));
+
+// fade it out early
+ClientLights.remove(id("bolt"), entity.getId());
 ```
 
-A `MovingLights.Glow` of your own can do anything else: it says once a frame whether it shines and where it is.
+A `LightGlow` of your own can do anything else: it says once a frame whether it shines and where it is.
 
-- `put` and `contains` work on the render thread only. Registering with `forEntities` or `eachFrame` is safe from
-  a mod constructor, and each id can be registered once.
+- A light with the same owner, key and style keeps going with the new glow. With a different style it is
+  replaced. Keys must not change while in use.
+- `put`, `remove` and `contains` work on the render thread only. `forEntities`, `eachFrame` and `importMode` are
+  safe from a mod constructor. Each source or rule id can be registered once.
 - Code of yours that throws is logged once and dropped. The game and other mods' lights carry on.
-- Lights are dropped when the level changes or you leave. Sources and rules stay.
+- Lights are dropped when the level changes or you leave. Sources and rules stay. F3+A and resource reloads do
+  not end them.
 - The player chooses Smooth, Fast or Off, for all mods at once. `ClientLights.mode()`, `setMode` and `cycleMode`
-  read and change it. The core has no settings screen, so offer it in yours. To bring over your mod's older
-  setting, call `setMode` with it only while `hasSavedMode()` is false.
+  read and change it. The core has no settings screen, so offer it in yours. `importMode` brings over your mod's
+  older setting, and only if none was saved yet.
+- While Off, lights are kept but not drawn, and sources are not called.
 - The colour is turned off with Sodium, Embeddium, Rubidium, Iris, Oculus, Canvas or VulkanMod, and the plain
   light stays.
+- Classes and methods marked `@ApiStatus.Internal` are the core's own and can change at any time.
 
 `ClientSettings` in `yusufcore.client` reads and writes single keys of a `.properties` file, if you need
 somewhere to keep a setting of your own.
