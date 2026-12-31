@@ -31,7 +31,8 @@ public class YusufCoreFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(PlayerSync::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Cooldowns.forgetPlayer(handler.getPlayer().getUUID());
-            PlayerSync.playerLeft(handler.getPlayer());
+            // Fabric can fire this on the network thread.
+            server.execute(() -> PlayerSync.playerLeft(handler.getPlayer()));
         });
         // Fabric has no "all mods are loaded" event. This one comes after every mod's init.
         ServerLifecycleEvents.SERVER_STARTING.register(server -> YusufCore.finishLoading());

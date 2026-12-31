@@ -18,7 +18,9 @@ public class YusufCoreFabricClient implements ClientModInitializer {
                 receive(registration);
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientPlayerData.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                // After the packets already waiting on the main thread, which could put data back.
+                client.execute(ClientPlayerData::clear));
         // A client on a remote server never fires SERVER_STARTING.
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> YusufCore.finishLoading());
     }
