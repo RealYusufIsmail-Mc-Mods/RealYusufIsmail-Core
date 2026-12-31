@@ -10,6 +10,8 @@ final class YusufCoreForgeClient {
     }
 
     static void init() {
+        // Logging in is on the main thread, before any packet the server sends after its login packet.
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> ClientPlayerData.clear());
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientPlayerData.clear());
     }
 }

@@ -136,8 +136,42 @@ public final class SyncChecks {
                 .thenSucceed();
     }
 
-    /** What the server sends is what the client reads back. A real client is not involved. */
-    public static void theClientStoreReadsWhatIsSent(GameTestHelper helper, TestClient client) {
+    /** Forge refuses a packet over 1 MiB, so the player would be dropped on every join. */
+    public static void aValueTooBigToSendIsSkipped(GameTestHelper helper, TestClient client) {
+        MockPlayer mock = MockPlayer.join(helper, client);
+        // The largest that fits: reading it goes through the loader's codec and its limit.
+        int fits = 999_990;
+        YusufCoreTest.BLOB.set(mock.player, fits);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    expectBlobs(helper, mock, "a value that fits", 1);
+                    mock.forgetPackets();
+                    YusufCoreTest.BLOB.set(mock.player, 1_000_000);
+                    YusufCoreTest.COINS.set(mock.player, 2);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    expectBlobs(helper, mock, "a value that is too big", 0);
+                    expectValues(helper, mine(mock), YusufCoreTest.COINS, "beside a big value", 2);
+                    helper.assertTrue(mock.isStillConnected(), "the player was dropped");
+                    mock.leave();
+                })
+                .thenSucceed();
+    }
+
+    private static void expectBlobs(GameTestHelper helper, MockPlayer mock, String what, int count) {
+        long sent = mine(mock).stream()
+                .filter(payload -> payload.data().equals(YusufCoreTest.BLOB.id()))
+                .count();
+        helper.assertTrue(sent == count, what + " was sent " + sent + " times");
+    }
+
+    /**
+     * What the server sends is what the client store reads back. No real client is involved, so nothing
+     * here shows that the loaders clear the store on joining or leaving.
+     */
+    public static void theClientStoreReadsAndForgets(GameTestHelper helper, TestClient client) {
         MockPlayer mock = MockPlayer.join(helper, client);
         UUID uuid = mock.player.getUUID();
         YusufCoreTest.COINS.set(mock.player, 7);
@@ -162,7 +196,7 @@ public final class SyncChecks {
                     mine(mock).forEach(ClientPackets::receive);
                     ClientPlayerData.clear();
                     helper.assertTrue(ClientPlayerData.get(uuid, YusufCoreTest.COINS, registries) == 0,
-                            "disconnecting did not clear the client");
+                            "clearing the client store left data behind");
                     mock.leave();
                 })
                 .thenSucceed();
@@ -200,7 +234,7 @@ public final class SyncChecks {
         expectValues(helper, mine(mock), YusufCoreTest.MANA, when, mana);
         List<ResourceLocation> ids = mine(mock).stream().map(SyncDataPayload::data).sorted().toList();
         List<ResourceLocation> expected = Stream.of(YusufCoreTest.COINS, YusufCoreTest.MANA,
-                YusufCoreTest.SPELLS).map(PlayerDataType::id).sorted().toList();
+                YusufCoreTest.SPELLS, YusufCoreTest.BLOB).map(PlayerDataType::id).sorted().toList();
         helper.assertTrue(ids.equals(expected), when + " the server sent " + ids);
     }
 

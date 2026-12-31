@@ -6,6 +6,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +19,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -198,6 +203,83 @@ public final class PlayerDataChecks {
             helper.assertTrue(core.getString(FRAGILE).equals("good") && core.getInt(COINS) == 9,
                     "after '" + broken + "' the save is " + core);
         }
+    }
+
+    /** A mod's listener on the loader's respawn event has the last word. */
+    public static void respawnListenersKeepWhatTheySet(GameTestHelper helper, TestClient client) {
+        MockPlayer mock = MockPlayer.join(helper, client);
+        UUID uuid = mock.player.getUUID();
+        YusufCoreTest.COINS.set(mock.player, 5);
+        YusufCoreTest.CHANGED_ON_RESPAWN.add(uuid);
+        for (boolean alive : new boolean[] {false, true}) {
+            int coins = YusufCoreTest.COINS.get(mock.player);
+            YusufCoreTest.MANA.set(mock.player, 3);
+            mock.respawn(alive);
+            int mana = YusufCoreTest.MANA.get(mock.player);
+            helper.assertTrue(mana == 77 && YusufCoreTest.COINS.get(mock.player) == coins + 1,
+                    "respawning with alive=" + alive + " lost what the listener set: mana " + mana + ", coins "
+                            + YusufCoreTest.COINS.get(mock.player));
+        }
+        YusufCoreTest.CHANGED_ON_RESPAWN.remove(uuid);
+        mock.leave();
+    }
+
+    public static void anOldSaveCanBeConvertedWhileLoading(GameTestHelper helper) {
+        ServerPlayer player = PacketChecks.unconnected(helper);
+        CompoundTag old = save(player);
+        old.putInt(YusufCoreTest.LEGACY_COINS, 31);
+        player.load(old);
+        helper.assertTrue(YusufCoreTest.COINS.get(player) == 31,
+                "the converted coins are " + YusufCoreTest.COINS.get(player));
+        helper.assertTrue(save(player).getCompound("yusufcore").getInt(COINS) == 31,
+                "the converted coins were not saved");
+    }
+
+    /** An end tag anywhere would cut short the player's whole file, not only the value. */
+    public static void aHoleInAValueDoesNotCorruptTheSave(GameTestHelper helper) {
+        ServerPlayer player = PacketChecks.unconnected(helper);
+        player.giveExperienceLevels(12);
+        YusufCoreTest.HOLLOW.set(player, "whole");
+        save(player);
+        for (String hole : List.of("in a compound", "in a list")) {
+            YusufCoreTest.HOLLOW.set(player, hole);
+            YusufCoreTest.COINS.set(player, 9);
+            CompoundTag saved = save(player);
+            CompoundTag read = throughDisk(helper, saved);
+            helper.assertTrue(read.equals(saved), "the file differs from what was saved, hole " + hole);
+            helper.assertTrue(read.getInt("XpLevel") == 12 && read.contains("Inventory"),
+                    "vanilla data was lost, hole " + hole);
+            CompoundTag core = read.getCompound("yusufcore");
+            helper.assertTrue(core.getString("yusufcoretest:hollow").equals("whole") && core.getInt(COINS) == 9,
+                    "with a hole " + hole + " the save is " + core);
+        }
+    }
+
+    private static CompoundTag throughDisk(GameTestHelper helper, CompoundTag tag) {
+        try {
+            ByteArrayOutputStream file = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(tag, file);
+            return NbtIo.readCompressed(new ByteArrayInputStream(file.toByteArray()), NbtAccounter.unlimitedHeap());
+        } catch (IOException | RuntimeException e) {
+            helper.fail("the saved player could not be read back: " + e);
+            return new CompoundTag();
+        }
+    }
+
+    public static void setAsideCopiesDoNotGrowForever(GameTestHelper helper) {
+        ServerPlayer player = PacketChecks.unconnected(helper);
+        CompoundTag tag = save(player);
+        for (int i = 0; i < 20; i++) {
+            CompoundTag core = tag.getCompound("yusufcore");
+            core.putString(COINS, "unreadable " + i);
+            tag.put("yusufcore", core);
+            player.load(tag);
+            tag = save(player);
+        }
+        List<Tag> kept = setAside(tag.getCompound("yusufcore"), COINS);
+        helper.assertTrue(kept.size() == 8, kept.size() + " copies were kept");
+        helper.assertTrue(kept.getFirst().equals(StringTag.valueOf("unreadable 0"))
+                && kept.getLast().equals(StringTag.valueOf("unreadable 19")), "kept " + kept);
     }
 
     private static CompoundTag save(Player player) {

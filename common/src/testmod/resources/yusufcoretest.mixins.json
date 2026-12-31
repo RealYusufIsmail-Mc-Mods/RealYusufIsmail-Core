@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.realyusufismail.yusufcoretest.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LegacySaveMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

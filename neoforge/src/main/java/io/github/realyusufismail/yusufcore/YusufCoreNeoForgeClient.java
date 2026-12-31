@@ -9,6 +9,8 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = YusufCore.MOD_ID, dist = Dist.CLIENT)
 public class YusufCoreNeoForgeClient {
     public YusufCoreNeoForgeClient() {
+        // Logging in is on the main thread, before any packet the server sends after its login packet.
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> ClientPlayerData.clear());
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientPlayerData.clear());
     }
 }

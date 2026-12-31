@@ -18,9 +18,10 @@ public class YusufCoreFabricClient implements ClientModInitializer {
                 receive(registration);
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-                // After the packets already waiting on the main thread, which could put data back.
-                client.execute(ClientPlayerData::clear));
+        // INIT is on the main thread, before this connection can handle any play packet.
+        ClientPlayConnectionEvents.INIT.register((handler, client) -> ClientPlayerData.clear());
+        // Cleared here and not on the main thread: Minecraft drops its waiting tasks as it disconnects.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientPlayerData.clear());
         // A client on a remote server never fires SERVER_STARTING.
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> YusufCore.finishLoading());
     }

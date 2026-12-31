@@ -1,7 +1,9 @@
 package io.github.realyusufismail.yusufcoretest;
 
 import com.mojang.serialization.Codec;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.realyusufismail.yusufcore.cooldown.Cooldowns;
 import io.github.realyusufismail.yusufcore.data.DataLoaders;
@@ -23,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -31,8 +34,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 /** A small mod that uses the core the way a real one does. */
 public final class YusufCoreTest {
@@ -130,6 +136,40 @@ public final class YusufCoreTest {
             .builder(id("fragile"), Codec.STRING.flatXmap(YusufCoreTest::fragile, YusufCoreTest::fragile), () -> "")
             .keepOnDeath()
             .register();
+
+    /** The key a mod used for its coins before it moved to the core. */
+    public static final String LEGACY_COINS = "yusufcoretest_legacy_coins";
+
+    /** Sent as this many bytes, to make a value of any size. */
+    public static final PlayerDataType<Integer> BLOB = PlayerDataType.builder(id("blob"), Codec.INT, () -> 0)
+            .syncToOwner(StreamCodec.of((buf, size) -> buf.writeByteArray(new byte[size]),
+                    buf -> buf.readByteArray().length))
+            .register();
+
+    /** A codec with a mistake: for some values it leaves a hole, deep inside what it writes. */
+    public static final PlayerDataType<String> HOLLOW = PlayerDataType
+            .builder(id("hollow"), Codec.of(YusufCoreTest::hollow, Codec.STRING), () -> "")
+            .register();
+
+    private static <A> DataResult<A> hollow(String value, DynamicOps<A> ops, A prefix) {
+        A gap = ops.createMap(Stream.of(Pair.of(ops.createString("gap"), ops.empty())));
+        return switch (value) {
+            case "in a compound" -> DataResult.success(gap);
+            case "in a list" -> DataResult.success(ops.createList(Stream.of(gap)));
+            default -> DataResult.success(ops.createString(value));
+        };
+    }
+
+    /** Players whose respawn a mod's own listener changes. */
+    public static final Set<UUID> CHANGED_ON_RESPAWN = ConcurrentHashMap.newKeySet();
+
+    /** Each loader calls this from its own "the player was copied" event. */
+    public static void onRespawn(Player player) {
+        if (CHANGED_ON_RESPAWN.contains(player.getUUID())) {
+            MANA.set(player, 77);
+            COINS.update(player, coins -> coins + 1);
+        }
+    }
 
     private static DataResult<String> fragile(String value) {
         if (value.equals("throw")) {

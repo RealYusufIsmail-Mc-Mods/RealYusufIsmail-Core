@@ -25,7 +25,8 @@ public class PlayerMixin implements PlayerDataHolder {
         yusufcore$playerData.save(tag, (Player) (Object) this);
     }
 
-    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    // At the head, so a mod converting an old save at the tail can set values that stay.
+    @Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
     private void yusufcore$load(CompoundTag tag, CallbackInfo ci) {
         yusufcore$playerData.load(tag, (Player) (Object) this);
     }

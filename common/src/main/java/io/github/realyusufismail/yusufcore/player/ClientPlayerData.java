@@ -52,7 +52,7 @@ public final class ClientPlayerData {
         PLAYERS.remove(player);
     }
 
-    /** For the core's loader modules: the client disconnected. */
+    /** For the core's loader modules: the client is joining or leaving a server. */
     public static void clear() {
         PLAYERS.clear();
     }

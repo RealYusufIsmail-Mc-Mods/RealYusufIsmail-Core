@@ -20,13 +20,15 @@ import java.util.Map;
  *
  * <p>Nothing that was saved is thrown away. Ids nobody registered are written back as they were. A value
  * the codec cannot fully read stays where it was until the mod sets a new one, and a copy is kept under
- * {@code unreadable} for good.
+ * {@code unreadable}: up to {@value #MAX_SET_ASIDE} for each id, the oldest and the newest ones.
  */
 public final class PlayerData {
     private static final String ROOT = YusufCore.MOD_ID;
     // Never an id: ids contain a colon.
     private static final String UNREADABLE = "unreadable";
     private static final String VALUE = "value";
+    // Without a limit, a value that fails in a new way each time would grow the file at every login.
+    private static final int MAX_SET_ASIDE = 8;
 
     /** Values read or set since loading. */
     private final Map<PlayerDataType<?>, Object> values = new LinkedHashMap<>();
@@ -102,6 +104,10 @@ public final class PlayerData {
             return false;
         }
         kept.add(entry);
+        while (kept.size() > MAX_SET_ASIDE) {
+            // The first is the oldest and stays: it is the likeliest to be worth recovering.
+            kept.remove(1);
+        }
         unreadable.put(key, kept);
         return true;
     }
@@ -130,10 +136,9 @@ public final class PlayerData {
                 return;
             }
             Tag tag = result.getOrThrow();
-            // An end tag inside a compound would cut the player's save short.
-            if (tag.getId() == Tag.TAG_END) {
-                YusufCore.LOGGER.error("Could not save {} of {}: its codec wrote nothing", type.id(),
-                        describe(player));
+            if (containsEndTag(tag)) {
+                YusufCore.LOGGER.error("Could not save {} of {}, keeping what was saved before: its codec left "
+                        + "an empty value inside what it wrote", type.id(), describe(player));
                 return;
             }
             stored.put(type.id().toString(), tag);
@@ -141,6 +146,17 @@ public final class PlayerData {
             YusufCore.LOGGER.error("Could not save {} of {}, keeping what was saved before", type.id(),
                     describe(player), e);
         }
+    }
+
+    // An end tag anywhere inside a value would cut the player's whole file short when it is read back.
+    private static boolean containsEndTag(Tag tag) {
+        if (tag instanceof CompoundTag compound) {
+            return compound.getAllKeys().stream().anyMatch(key -> containsEndTag(compound.get(key)));
+        }
+        if (tag instanceof ListTag list) {
+            return list.stream().anyMatch(PlayerData::containsEndTag);
+        }
+        return tag.getId() == Tag.TAG_END;
     }
 
     /**

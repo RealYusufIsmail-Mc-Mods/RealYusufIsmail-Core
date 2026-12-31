@@ -2,6 +2,9 @@ modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
 
+[[mixins]]
+config="yusufcoretest.mixins.json"
+
 [[mods]]
 modId="yusufcoretest"
 version="${mod_version}"

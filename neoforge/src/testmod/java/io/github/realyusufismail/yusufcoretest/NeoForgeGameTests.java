@@ -143,7 +143,36 @@ public class NeoForgeGameTests {
     }
 
     @GameTest(template = EMPTY, timeoutTicks = 100)
-    public static void theClientStoreReadsWhatIsSent(GameTestHelper helper) {
-        SyncChecks.theClientStoreReadsWhatIsSent(helper, CLIENT);
+    public static void theClientStoreReadsAndForgets(GameTestHelper helper) {
+        SyncChecks.theClientStoreReadsAndForgets(helper, CLIENT);
+    }
+
+    @GameTest(template = EMPTY)
+    public static void anOldSaveCanBeConvertedWhileLoading(GameTestHelper helper) {
+        PlayerDataChecks.anOldSaveCanBeConvertedWhileLoading(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void aHoleInAValueDoesNotCorruptTheSave(GameTestHelper helper) {
+        PlayerDataChecks.aHoleInAValueDoesNotCorruptTheSave(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void setAsideCopiesDoNotGrowForever(GameTestHelper helper) {
+        PlayerDataChecks.setAsideCopiesDoNotGrowForever(helper);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void respawnListenersKeepWhatTheySet(GameTestHelper helper) {
+        PlayerDataChecks.respawnListenersKeepWhatTheySet(helper, CLIENT);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void aValueTooBigToSendIsSkipped(GameTestHelper helper) {
+        SyncChecks.aValueTooBigToSendIsSkipped(helper, CLIENT);
     }
 }

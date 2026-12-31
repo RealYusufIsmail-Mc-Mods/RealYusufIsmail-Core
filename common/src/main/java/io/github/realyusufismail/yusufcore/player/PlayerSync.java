@@ -25,6 +25,10 @@ import java.util.Set;
  * joins, respawns or changes dimension, and when it starts seeing the player.
  */
 public final class PlayerSync {
+    // A packet to the client holds 1 MiB at most, and Forge drops a player sent more. This leaves room for
+    // the player's id and the data's id, which can be 32767 characters.
+    private static final int MAX_VALUE_BYTES = 1_000_000;
+
     private PlayerSync() {
     }
 
@@ -86,11 +90,15 @@ public final class PlayerSync {
                 if ((watcher != subject && !type.syncsToEveryone()) || value.equals(sent.values.get(type))) {
                     continue;
                 }
-                SyncDataPayload payload = payloads.computeIfAbsent(type, key -> encode(key, value, subject));
+                // Encoded once for all watchers. Null is remembered too, so the error is logged once.
+                if (!payloads.containsKey(type)) {
+                    payloads.put(type, encode(type, value, subject));
+                }
+                SyncDataPayload payload = payloads.get(type);
                 if (payload != null) {
                     Packets.sendToPlayer(watcher, payload);
                 }
-                // Recorded even if it could not be encoded, so the error is logged once per change.
+                // Recorded even if it was not sent, so it is not tried again until it changes.
                 sent.values.put(type, value);
             }
         }
@@ -101,6 +109,11 @@ public final class PlayerSync {
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), subject.registryAccess());
         try {
             type.syncCodec().encode(buf, (T) value);
+            if (buf.readableBytes() > MAX_VALUE_BYTES) {
+                YusufCore.LOGGER.error("Not sending {} of {}: it is {} bytes and the limit is {}", type.id(),
+                        subject.getGameProfile().getName(), buf.readableBytes(), MAX_VALUE_BYTES);
+                return null;
+            }
             return new SyncDataPayload(subject.getUUID(), type.id(), ByteBufUtil.getBytes(buf));
         } catch (RuntimeException e) {
             YusufCore.LOGGER.error("Could not send {} of {}", type.id(), subject.getGameProfile().getName(), e);

@@ -9,8 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerPlayer.class)
 public class ServerPlayerMixin {
-    // Respawn makes a new player. keepEverything is true when coming back from the End.
-    @Inject(method = "restoreFrom", at = @At("TAIL"))
+    // Respawn makes a new player. keepEverything is true when coming back from the End. At the head, because
+    // loaders tell mods about the copy inside this method and what a mod sets then must stay.
+    @Inject(method = "restoreFrom", at = @At("HEAD"))
     private void yusufcore$copyPlayerData(ServerPlayer old, boolean keepEverything, CallbackInfo ci) {
         PlayerData.of((ServerPlayer) (Object) this).copyFrom(PlayerData.of(old), keepEverything);
     }
