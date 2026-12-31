@@ -1,0 +1,27 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle'
+    id 'net.minecraftforge.jarjar'
+}
+
+apply from: rootProject.file('shared.gradle')
+sourceSets.main.resources.srcDirs = ['resources']
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+}
+
+jarJar.register()
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+    maven fg.forgeMaven
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+    implementation "${core}:${coreVersion}"
+    jarJar "${core}:${coreVersion}"
+}

@@ -1,0 +1,39 @@
+// What the three loader builds share. -Pmod picks the mod: alphamod carries core 1.0.0, betamod 1.0.1.
+def versions = new Properties()
+rootProject.file('../../gradle.properties').withReader { versions.load(it) }
+versions.each { key, value -> if (key != 'mod_version') ext.set(key, value) }
+
+def mod = providers.gradleProperty('mod').get()
+ext.modName = mod
+ext.core = "io.github.realyusufismail:yusufcore-${project.name}-${versions.minecraft_version}"
+ext.coreVersion = mod == 'alphamod' ? '1.0.0' : '1.0.1'
+
+version = '1.0.0'
+group = 'twomods'
+layout.buildDirectory = rootProject.file("build/$mod/$project.name")
+base.archivesName = "$mod-$project.name"
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven {
+        url = providers.gradleProperty('coreRepo').getOrElse(rootProject.file('../../build/two-mods/repo').path)
+        content { includeGroup('io.github.realyusufismail') }
+    }
+}
+
+// Each mod needs its own package, so the sources are copied with its id filled in.
+def sources = tasks.register('modSources', Sync) {
+    from(rootProject.file('common/java'), file('java'))
+    into(layout.buildDirectory.dir('generated/mod-sources'))
+    filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: [mod: mod])
+    eachFile { path = "$mod/$name" }
+    includeEmptyDirs = false
+    inputs.property('mod', mod)
+}
+
+sourceSets.main.java.srcDirs = [sources]
+
+tasks.named('processResources', ProcessResources) {
+    inputs.property('mod', mod)
+    filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: [mod: mod])
+}

@@ -1,0 +1,15 @@
+// Two mods that carry different core versions, built the way another mod would build them. Run check.sh.
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'two-mods'
+include('fabric', 'neoforge', 'forge')

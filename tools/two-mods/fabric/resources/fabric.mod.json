@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "@mod@",
+  "version": "1.0.0",
+  "entrypoints": {
+    "main": ["@mod@.Entry"]
+  },
+  "depends": {
+    "yusufcore": ">=1.0.0",
+    "fabric-api": "*"
+  }
+}

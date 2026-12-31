@@ -7,6 +7,44 @@ It is not released yet. Versions for older Minecraft are on the `1.16.5` and oth
 
 The examples below belong to a mod called `mymod`.
 
+## Use it in your mod
+
+Once released, the core will be on Maven Central as `yusufcore-common-1.21.1`, `yusufcore-fabric-1.21.1`,
+`yusufcore-neoforge-1.21.1` and `yusufcore-forge-1.21.1`, under `io.github.realyusufismail`. Each loader
+build depends on its own artifact and packs it inside the mod's jar, so players install only your mod.
+Shared code can compile against the common one with `compileOnly`. All need `mavenCentral()` in
+`repositories`.
+
+```groovy
+// Fabric, with Fabric Loom
+dependencies {
+    modImplementation "io.github.realyusufismail:yusufcore-fabric-1.21.1:1.0.0"
+    include "io.github.realyusufismail:yusufcore-fabric-1.21.1:1.0.0"
+}
+
+// NeoForge, with ModDevGradle
+dependencies {
+    implementation "io.github.realyusufismail:yusufcore-neoforge-1.21.1:1.0.0"
+    jarJar "io.github.realyusufismail:yusufcore-neoforge-1.21.1:1.0.0"
+}
+
+// Forge, with ForgeGradle 7
+plugins {
+    id 'net.minecraftforge.jarjar' version '0.2.3'
+}
+
+jarJar.register()
+
+dependencies {
+    implementation "io.github.realyusufismail:yusufcore-forge-1.21.1:1.0.0"
+    jarJar "io.github.realyusufismail:yusufcore-forge-1.21.1:1.0.0"
+}
+```
+
+On Forge, release the jar ending in `-all.jar`. The other one does not contain the core.
+
+Mods can carry different versions of the core. The loader runs the newest one.
+
 ## Entry points
 
 The core sets itself up on every loader. Your mod calls its own common init, and on NeoForge and Forge
@@ -275,6 +313,12 @@ somewhere to keep a setting of your own.
 
 You need JDK 21. `./gradlew build` makes the jars in each loader's `build/libs`. The GameTests run with
 `./gradlew :fabric:runGameTestServer`, `:neoforge:runGameTestServer` and `:forge:runGameTestServer`.
+
+`./gradlew publishToMavenLocal` puts the four artifacts in your local Maven repository, without signing.
+
+`tools/two-mods/check.sh` publishes core 1.0.0 and 1.0.1 into `build/`, builds two small mods that carry one
+each, and starts a dedicated server with both on every loader. It accepts the Minecraft EULA for those
+throwaway servers and keeps them in `~/Library/Caches/yusufcore-two-mods`.
 
 ## Licence
 

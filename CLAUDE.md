@@ -15,6 +15,7 @@ and Forge. Versions are in `gradle.properties`.
 ./gradlew :fabric:compileJava      # one module while working
 ./gradlew build                    # all jars
 ./gradlew :fabric:runGameTestServer    # also :neoforge: and :forge:
+tools/two-mods/check.sh            # two mods carrying different core versions, on real servers
 ```
 
 Read the GameTest log for `All N required tests passed`. Gradle can succeed when the server crashed or

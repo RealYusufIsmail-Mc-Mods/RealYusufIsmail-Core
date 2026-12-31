@@ -17,3 +17,4 @@ library, which is on the `1.16.5` branch.
   frame, at a moving spot and along a line. One Smooth, Fast or Off setting.
 - A small settings file helper.
 - A small platform helper: loader name, mod detection, development check and creative tab builder.
+- Maven artifacts for common and each loader, with sources and javadoc, made to be packed inside a mod's jar.
