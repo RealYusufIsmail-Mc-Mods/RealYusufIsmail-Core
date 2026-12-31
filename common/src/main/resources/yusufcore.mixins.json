@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.realyusufismail.yusufcore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkMapAccessor",
+    "PlayerMixin",
+    "ServerPlayerMixin",
+    "TrackedEntityAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -10,6 +10,7 @@ minecraft {
         configureEach {
             workingDir = layout.projectDirectory.dir('run')
             systemProperty 'forge.enabledGameTestNamespaces', "${mod_id}test"
+            args '--mixin.config', "${mod_id}.mixins.json"
             mods {
                 "${mod_id}" {
                     source sourceSets.main
@@ -30,6 +31,13 @@ minecraft {
         register('gameTestServer') {
             workingDir = layout.buildDirectory.dir('gametest')
         }
+    }
+}
+
+// Forge finds the mixin config of a built jar through its manifest.
+tasks.named('jar') {
+    manifest {
+        attributes(['MixinConfigs': "${mod_id}.mixins.json"])
     }
 }
 

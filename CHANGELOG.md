@@ -9,5 +9,8 @@ library, which is on the `1.16.5` branch.
 
 - Registration that keeps each mod's entries on its own event bus.
 - JSON data loading with codecs, reloaded by `/reload`.
+- Packets declared once in common code, both directions. A client without the mod can still join.
+- Player data with codecs: saved with the player, kept or reset on death, and synced to the owner or to
+  everyone watching. Unreadable data and data of removed mods is kept.
 - Cooldowns for each player and id, cleared when the player leaves or the server stops.
 - A small platform helper: loader name, mod detection, development check and creative tab builder.

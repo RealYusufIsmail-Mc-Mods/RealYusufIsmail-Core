@@ -16,8 +16,14 @@
   "entrypoints": {
     "main": [
       "io.github.realyusufismail.yusufcore.YusufCoreFabric"
+    ],
+    "client": [
+      "io.github.realyusufismail.yusufcore.YusufCoreFabricClient"
     ]
   },
+  "mixins": [
+    "yusufcore.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.15.11",
     "minecraft": "${minecraft_version}",
