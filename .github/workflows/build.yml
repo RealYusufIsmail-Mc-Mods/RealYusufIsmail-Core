@@ -19,8 +19,6 @@ jobs:
   forge:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      key: ${{ steps.cache.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v7
       - id: cache
@@ -58,7 +56,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/minecraftforge
-          key: ${{ needs.forge.outputs.key }}
+          key: forge-${{ hashFiles('gradle.properties', 'build.gradle', 'forge/build.gradle') }}
           fail-on-cache-miss: true
       - run: ./gradlew build
 
@@ -96,7 +94,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/minecraftforge
-          key: ${{ needs.forge.outputs.key }}
+          key: forge-${{ hashFiles('gradle.properties', 'build.gradle', 'forge/build.gradle') }}
           fail-on-cache-miss: true
 
       # The game can crash or find no tests while Gradle still succeeds, so look for the exact count.
